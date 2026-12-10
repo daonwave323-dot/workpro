@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ko" data-tone="color-soft2">
+<head>
+<meta name="robots" content="noindex,nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2B6350">
+<title>C안 · 모임 중심형 — Beyondfolk 기본 틀 시안 · 더 옅게</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* C안 전용 */
+  .clist{padding:5px 7px}
+  .clist a{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+  .clist a:hover{background:var(--field)}
+  .clist a.on{background:var(--brass-soft);color:var(--brass-deep)}
+  .clist .cg{width:21px;height:21px;border-radius:6px;display:grid;place-items:center;font-family:var(--title);font-size:10.5px;flex:0 0 auto;font-style:normal}
+  .clist .c{margin-left:auto;font-size:10px;color:var(--ink3);font-weight:700}
+  .glabel{display:flex;align-items:center;gap:7px;margin-bottom:9px}
+  .glabel b{font-size:12.5px;font-weight:700}
+  .glabel .aside{margin-left:auto;font-size:11px;color:var(--ink3)}
+
+  .glist{padding:7px}
+  .gitem{
+    display:block;padding:9px 10px;border-radius:9px;border:1px solid transparent;
+  }
+  .gitem+.gitem{margin-top:4px}
+  .gitem:hover{background:var(--field)}
+  .gitem.on{background:var(--forest-bg);border-color:var(--forest-line)}
+  .gitem .t{display:flex;align-items:center;gap:6px}
+  .gitem .t b{font-size:12.5px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gitem .t .un{font-size:10px;font-weight:700;color:#fff;background:var(--brass);border-radius:8px;padding:0 5px;line-height:15px}
+  .gitem.on .t .un{background:var(--brass)}
+  .gitem .m{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--ink3);margin-top:3px}
+  .gitem .m .bar{flex:1;margin:0}
+
+  .newg{
+    display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px dashed var(--edge);
+    border-radius:9px;font-size:12.5px;font-weight:650;color:var(--ink2);width:100%;margin-top:8px;
+  }
+  .newg:hover{border-color:var(--brass-line);color:var(--brass-deep);background:var(--brass-soft)}
+
+  /* 모임 머리 */
+  .ghead2{padding:16px 18px;border-left:3px solid var(--forest)}
+  .ghead2 .row{display:flex;align-items:flex-start;gap:12px}
+  .ghead2 .gico{
+    width:46px;height:46px;border-radius:12px;background:var(--forest);color:#F2F0E7;
+    display:grid;place-items:center;font-family:var(--title);font-size:19px;flex:0 0 auto;
+  }
+  .ghead2 h1{font-family:var(--title);font-weight:400;font-size:23px;line-height:1.25}
+  .ghead2 .sub{display:flex;align-items:center;gap:7px;margin-top:5px;flex-wrap:wrap}
+  .ghead2 .acts{display:flex;gap:7px;flex:0 0 auto}
+  .ghead2 .desc{font-size:12.5px;color:var(--ink2);line-height:1.65;margin-top:10px;max-width:600px}
+
+  /* 프로젝트 */
+  .proj{padding:14px 16px;border-left:3px solid var(--brass)}
+  .proj .ph{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .proj .ph b{font-family:var(--title);font-weight:400;font-size:17px}
+  .proj .ph .dday{
+    font-size:11px;font-weight:700;color:var(--on-brass);background:var(--btn-brass);border-radius:4px;padding:2px 7px;
+  }
+  .proj .ph .aside{margin-left:auto;font-size:11px;color:var(--ink3)}
+  .proj .goal{font-size:12.5px;color:var(--ink2);margin-top:5px}
+  .proj .stats{display:flex;gap:16px;margin-top:11px}
+  .proj .stats div{font-size:11px;color:var(--ink3)}
+  .proj .stats b{display:block;font-size:16px;color:var(--ink);font-weight:700;line-height:1.2}
+  .proj .stats .pct{flex:1;min-width:120px}
+  .proj .bar{margin-top:6px}
+
+  .board2{padding:14px}
+  .board2 .bh{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .board2 .bh b{font-size:13px;font-weight:700}
+  .board2 .bh .aside{margin-left:auto;font-size:11px;color:var(--ink3)}
+
+  .checkin{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--glass-2);
+    border-top:1px solid var(--edge-soft);font-size:12px;color:var(--ink2);
+  }
+  .checkin .dot{margin:0}
+
+  /* 멤버 */
+  .mem{display:flex;align-items:flex-start;gap:9px;padding:9px 14px;border-top:1px solid var(--edge-soft)}
+  .mem:first-of-type{border-top:0}
+  .mem .tx{flex:1;min-width:0}
+  .mem .tx b{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:5px}
+  .mem .tx p{font-size:11px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mem .tx .tags{margin-top:4px}
+  .mem .tx .tags .tag{font-size:10px;padding:1px 5px}
+
+  /* 명패 살짝 보기 */
+  .peek{
+    position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;
+    background:rgba(40,36,28,.28);padding:20px;
+  }
+  .peek .box{
+    width:360px;max-width:100%;background:var(--glass);border:1px solid var(--edge);
+    border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(48,40,28,.28);
+  }
+  .peek .cov{height:70px;background:linear-gradient(100deg,#E7DFD0,#DCD9C9 55%,#E7DDD2)}
+  .peek .in{padding:0 16px 16px;margin-top:-26px}
+  .peek .nm{font-family:var(--title);font-size:20px;margin-top:6px}
+  .peek .hd{font-size:11px;color:var(--ink3)}
+  .peek .line{font-size:12.5px;color:var(--ink2);line-height:1.6;margin-top:9px}
+  .peek .acts{display:flex;gap:7px;margin-top:13px}
+  .peek .acts .btn{flex:1}
+
+  /* 모바일 */
+  .m-strip{display:none}
+  @media (max-width:1180px){
+    .v-c .app{grid-template-columns:minmax(0,1fr) 320px}
+    .v-c .left{display:none}
+  }
+  @media (max-width:900px){
+    .v-c .right{display:none}
+    .m-strip{display:block;margin-bottom:12px}
+    .m-strip .lbl{font-size:11px;color:var(--wall-ink2);font-weight:650;margin:0 0 6px 2px}
+    .m-strip .scroll{overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+    .m-strip .scroll::-webkit-scrollbar{display:none}
+    .gsel{display:flex;gap:7px}
+    .gsel button{
+      flex:0 0 auto;padding:7px 11px;border-radius:9px;border:1px solid var(--edge);background:var(--field);
+      font-size:12px;font-weight:650;color:var(--ink2);text-align:left;
+    }
+    .gsel button.on{background:var(--forest);border-color:var(--forest);color:#fff}
+    .ghead2 .row{flex-wrap:wrap}
+    .ghead2 .acts{width:100%}
+    .ghead2 .acts .btn{flex:1}
+    .ghead2 h1{font-size:20px}
+    .proj .ph b{font-size:16px}
+    .proj .stats{gap:12px;flex-wrap:wrap}
+  }
+</style>
+</head>
+<body class="v-c">
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="#"><i class="mark"></i><b>Beyondfolk</b><span class="kr">비욘드포크</span><span class="say">만든 것으로 잇다</span></a>
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="search" placeholder="사람 · 모임 · 앱 찾기" aria-label="검색">
+    </label>
+    <nav class="navtabs" aria-label="주요 화면">
+      <a href="#">
+        <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>피드</a>
+      <a href="#">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.6-3.4 3.1-5 6.2-5s5.6 1.6 6.2 5"/><path d="M16 5.4a3 3 0 0 1 0 5.6"/></svg>사람</a>
+      <a href="#" class="on">
+        <svg viewBox="0 0 24 24"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="1.6"/></svg>모임</a>
+      <a href="#">
+        <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/></svg>쪽지<span class="cnt num">2</span></a>
+    </nav>
+    <nav class="tonesw" aria-label="톤">
+      <a href="c.html" data-tl="light">밝게</a>
+      <a href="c-dark.html" data-tl="dark">어둡게</a>
+      <a href="c-color.html" data-tl="color">진녹</a>
+      <a href="c-color-soft.html" data-tl="color-soft">진녹 옅게</a>
+      <a href="c-color-soft2.html" data-tl="color-soft2">더 옅게</a>
+    </nav>
+    <div class="me"><span class="demopill">데모</span><span class="avatar s t-terra">무</span></div>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- 좌측: 내 모임 -->
+  <aside class="left rail">
+    <section class="card pad" style="padding:13px 14px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="avatar m t-terra">무</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-family:var(--title);font-size:17px;line-height:1.2">장무아</div>
+          <div style="font-size:11px;color:var(--ink3)">모임 3 · 연결 12</div>
+        </div>
+      </div>
+      <button class="btn ghost terra block sm" style="margin-top:10px" data-go="edit">
+        <svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16v4Z"/><path d="M14.5 5.5 18.5 9.5"/></svg>내 명패 편집</button>
+    </section>
+
+    <section class="card tight">
+      <div class="card-h"><h3>분야</h3><button class="more">전체</button></div>
+      <div class="clist">
+        <a href="#" class="on"><i class="cg" style="background:var(--brass-soft);color:var(--brass-deep)">게</i>게임<span class="c num">31 · 12</span></a>
+        <a href="#"><i class="cg" style="background:var(--slate-bg);color:var(--slate)">개</i>개발<span class="c num">44 · 18</span></a>
+        <a href="#"><i class="cg" style="background:var(--forest-bg);color:var(--forest-text)">디</i>디자인<span class="c num">27 · 9</span></a>
+        <a href="#"><i class="cg" style="background:var(--amber-bg);color:var(--amber-ink)">글</i>글쓰기<span class="c num">38 · 14</span></a>
+        <a href="#"><i class="cg" style="background:var(--plank);color:var(--ink2)">음</i>음악<span class="c num">16 · 6</span></a>
+      </div>
+      <div style="padding:0 10px 10px">
+        <button class="newg">새 분야 모임 만들기</button>
+      </div>
+    </section>
+
+    <section class="card tight">
+      <div class="card-h"><h3>내 모임</h3><span class="more num">3</span></div>
+      <div class="glist">
+        <a class="gitem on" href="#">
+          <div class="t"><b>인디게임 4인 제작소</b><span class="un num">3</span></div>
+          <div class="m"><span class="num">4명</span><div class="bar"><i style="width:62%;background:var(--forest)"></i></div><span class="num">62%</span></div>
+        </a>
+        <a class="gitem" href="#">
+          <div class="t"><b>주말 글쓰기 모임</b></div>
+          <div class="m"><span class="num">7명</span><div class="bar"><i style="width:30%;background:var(--slate)"></i></div><span class="num">30%</span></div>
+        </a>
+        <a class="gitem" href="#">
+          <div class="t"><b>1인 사업 도구 만들기</b><span class="un num">1</span></div>
+          <div class="m"><span class="num">5명</span><div class="bar"><i style="width:45%;background:var(--brass)"></i></div><span class="num">45%</span></div>
+        </a>
+      </div>
+      <div style="padding:0 10px 10px">
+        <button class="newg">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>새 모임 만들기</button>
+      </div>
+    </section>
+
+    <section class="card tight">
+      <div class="card-h"><h3>모임 찾기</h3><span class="more">관심사로</span></div>
+      <div style="padding:10px 12px">
+        <div class="gcard">
+          <div class="top"><b>픽셀 아트 주말반</b><span class="tag">2자리</span></div>
+          <div class="meta"><span class="num">6명</span><span>·</span><span>디자인</span></div>
+          <button class="btn sm block" style="margin-top:8px">둘러보기</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+
+  <!-- 가운데 -->
+  <main class="center">
+    <div class="m-strip">
+      <div class="lbl">내 모임</div>
+      <div class="scroll">
+        <div class="gsel">
+          <button class="on">인디게임 4인 제작소</button>
+          <button>주말 글쓰기 모임</button>
+          <button>1인 사업 도구 만들기</button>
+        </div>
+      </div>
+      <div class="lbl" style="margin-top:9px">관심사</div>
+      <div class="scroll">
+        <div class="chips" style="flex-wrap:nowrap">
+          <button class="on" style="flex:0 0 auto">게임 제작</button>
+          <button style="flex:0 0 auto">1인 사업</button>
+          <button style="flex:0 0 auto">글쓰기</button>
+          <button style="flex:0 0 auto">디자인</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="card ghead2">
+      <div class="row">
+        <div class="gico">게</div>
+        <div style="flex:1;min-width:0">
+          <h1>인디게임 4인 제작소</h1>
+          <div class="sub">
+            <span class="tag t">게임 제작</span>
+            <span class="tag">비공개</span>
+            <span style="font-size:11.5px;color:var(--ink3)" class="num">멤버 4명 · 3주째</span>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn sm">쪽지</button>
+          <button class="btn sm primary">초대</button>
+        </div>
+      </div>
+      <p class="desc">한 달에 한 판씩 작은 게임을 끝내는 모임입니다. 매주 수요일 밤 10시에 보드를 보며 30분만 이야기합니다.</p>
+    </section>
+
+    <section class="card proj" style="margin-top:14px">
+      <div class="ph">
+        <b>이번 판 — 우주 정원</b>
+        <span class="dday">D-9</span>
+        <span class="aside">12-20까지</span>
+      </div>
+      <p class="goal">화분에 우주를 심는 10분짜리 게임. 한 판이 끝나면 정원이 한 칸 자랍니다.</p>
+      <div class="stats">
+        <div><b class="num">7</b>할 일</div>
+        <div><b class="num">3</b>끝냄</div>
+        <div><b class="num">4</b>사람</div>
+        <div class="pct"><b class="num">62%</b>진행<div class="bar"><i style="width:62%"></i></div></div>
+      </div>
+    </section>
+
+    <section class="card board2" style="margin-top:14px">
+      <div class="bh"><b>프로젝트 보드</b><span class="aside">역할 · 할 일</span></div>
+      <div class="bcols">
+        <div class="bcol">
+          <h4>할 일 <span class="n num">2</span></h4>
+          <div class="tcard">
+            <b>저장 기능 테스트</b>
+            <div class="row"><span class="role g">코드</span><span class="avatar xs t-forest">한</span><span class="due">12-13</span></div>
+          </div>
+          <div class="tcard">
+            <b>효과음 8개 고르기</b>
+            <div class="row"><span class="role t">소리</span><span class="avatar xs t-plank">가</span><span class="due">12-14</span></div>
+          </div>
+        </div>
+        <div class="bcol">
+          <h4>진행 중 <span class="n num">2</span></h4>
+          <div class="tcard">
+            <b>전투 프로토타입 붙이기</b>
+            <div class="row"><span class="role">기획</span><span class="avatar xs t-slate">도</span><span class="due">오늘</span></div>
+          </div>
+          <div class="tcard">
+            <b>타이틀 화면 다듬기</b>
+            <div class="row"><span class="role t">아트</span><span class="avatar xs t-terra">미</span><span class="due">12-12</span></div>
+          </div>
+        </div>
+        <div class="bcol">
+          <h4>끝냄 <span class="n num">3</span></h4>
+          <div class="tcard">
+            <b>캐릭터 6종 마무리</b>
+            <div class="row"><span class="role t">아트</span><span class="avatar xs t-terra">미</span><span class="due">12-09</span></div>
+          </div>
+          <div class="tcard">
+            <b>이번 판 규칙 정하기</b>
+            <div class="row"><span class="role">기획</span><span class="avatar xs t-slate">도</span><span class="due">12-08</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" style="margin-top:14px;overflow:hidden">
+      <div class="checkin">
+        <span class="dot"></span>
+        <span><b style="color:var(--ink)">다음 체크인</b> · 수요일 밤 10시 · 30분</span>
+        <button class="btn sm" style="margin-left:auto">일정 잡기</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 우측 -->
+  <aside class="right rail">
+    <section class="card tight">
+      <div class="card-h"><h3>함께 하는 사람</h3><span class="more num">4</span></div>
+      <a class="mem" href="#" data-peek="도담">
+        <span class="avatar s t-slate">도</span>
+        <div class="tx">
+          <b>도담 <span class="tag t">모임장</span></b>
+          <p>한 달에 한 판씩 게임을 끝냅니다</p>
+          <div class="tags"><span class="tag">기획</span><span class="tag">게임 제작</span></div>
+        </div>
+      </a>
+      <a class="mem" href="#" data-peek="미르">
+        <span class="avatar s t-terra">미</span>
+        <div class="tx">
+          <b>미르 <span class="tag s">아트</span></b>
+          <p>픽셀 캐릭터를 그립니다</p>
+          <div class="tags"><span class="tag">픽셀 아트</span><span class="tag">디자인</span></div>
+        </div>
+      </a>
+      <a class="mem" href="#" data-peek="한결">
+        <span class="avatar s t-forest">한</span>
+        <div class="tx">
+          <b>한결 <span class="tag g">코드</span></b>
+          <p>작은 웹 도구를 만듭니다</p>
+          <div class="tags"><span class="tag">게임 제작</span></div>
+        </div>
+      </a>
+      <a class="mem" href="#" data-peek="가람">
+        <span class="avatar s t-plank">가</span>
+        <div class="tx">
+          <b>가람 <span class="tag a">소리</span></b>
+          <p>효과음과 배경 소리를 맡습니다</p>
+          <div class="tags"><span class="tag">소리</span></div>
+        </div>
+      </a>
+      <div style="padding:0 14px 12px">
+        <button class="btn block sm">사람 더 부르기</button>
+      </div>
+    </section>
+
+    <section class="card tight">
+      <div class="card-h"><h3>이 분야 앱</h3><span class="more">더 보기</span></div>
+      <div style="padding:8px 10px">
+        <a class="appcard" href="#" style="margin-bottom:7px">
+          <span class="appico terra">모</span>
+          <div class="tx"><b>모래시계 타이머</b><p>남은 시간을 모래로 보여 주는 30분 타이머 · 한결</p></div>
+          <span class="go">열기 ›</span>
+        </a>
+        <a class="appcard" href="#">
+          <span class="appico">픽</span>
+          <div class="tx"><b>픽셀 농장</b><p>도트 캐릭터로 농장을 꾸미는 화면 · 미르</p></div>
+          <span class="go">열기 ›</span>
+        </a>
+      </div>
+    </section>
+    <section class="card tight">
+      <div class="card-h"><h3>모임 채팅</h3><span class="more num">12</span></div>
+      <div class="chat" style="max-height:250px;overflow:auto">
+        <div class="msg">
+          <span class="avatar xs t-slate">도</span>
+          <div class="bub"><span class="by">도담</span>오늘 밤 10시에 붙여요. 그때 보드 한 번 봐요.</div>
+        </div>
+        <div class="msg">
+          <span class="avatar xs t-terra">미</span>
+          <div class="bub"><span class="by">미르</span>캐릭터 색만 한 번 봐 줄래? 저장해 뒀어요.</div>
+        </div>
+        <div class="msg">
+          <span class="avatar xs t-forest">한</span>
+          <div class="bub"><span class="by">한결</span>저장 기능은 내일 오전에 끝낼게요.</div>
+        </div>
+        <div class="msg mine">
+          <div class="bub">색 좋아요. 3번이 제일 낫습니다.<span class="tm num">21:48</span></div>
+        </div>
+      </div>
+      <div class="chat-in">
+        <input placeholder="모임에 한마디">
+        <button class="btn sm primary">보내기</button>
+      </div>
+    </section>
+
+  </aside>
+</div>
+
+<!-- 명패 살짝 보기 -->
+<div class="peek" id="peek" hidden>
+  <div class="box">
+    <div class="cov"></div>
+    <div class="in">
+      <span class="avatar l t-slate" id="pkav" style="border:3px solid var(--glass);box-shadow:none">도</span>
+      <div class="nm" id="pkname">도담</div>
+      <div class="hd" id="pkmeta">@dodam · 연결 22 · 품앗이 15</div>
+      <p class="line" id="pkline">한 달에 한 판씩 게임을 끝냅니다. 규칙을 짜고 팀을 굴리는 일을 합니다.</p>
+      <div class="tags" style="margin-top:9px"><span class="tag t">모임장</span><span class="tag">게임 제작</span><span class="tag">기획</span></div>
+      <div class="acts">
+        <button class="btn" id="pkclose">닫기</button>
+        <button class="btn primary">명패 보기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 명패 편집 -->
+<div class="view" id="view-edit" hidden>
+  <div class="app" style="display:block;max-width:980px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+      <button class="back" data-go="main">
+        <svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>모임으로</button>
+      <span style="font-size:11.5px;color:var(--ink3)">내 명패 › 꾸미기</span>
+    </div>
+    <div class="sect"><h2>내 명패에 놓을 것</h2><span class="aside">끌어서 순서를 바꿔요</span></div>
+    <section class="card pad">
+      <div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--field)">
+        <span class="grip"><svg viewBox="0 0 8 12"><path d="M1 2h1M1 6h1M1 10h1M6 2h1M6 6h1M6 10h1"/></svg></span>
+        <div style="flex:1"><b style="font-size:12.5px">머리 — 사진 · 이름 · 한 줄 소개</b><div style="font-size:11px;color:var(--ink3)">맨 위 고정</div></div>
+        <span class="toggle"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--field);margin-top:8px">
+        <span class="grip"><svg viewBox="0 0 8 12"><path d="M1 2h1M1 6h1M1 10h1M6 2h1M6 6h1M6 10h1"/></svg></span>
+        <div style="flex:1"><b style="font-size:12.5px">모임과 하는 일</b><div style="font-size:11px;color:var(--ink3)">모임 3 · 진행 중 2</div></div>
+        <span class="toggle"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--field);margin-top:8px">
+        <span class="grip"><svg viewBox="0 0 8 12"><path d="M1 2h1M1 6h1M1 10h1M6 2h1M6 6h1M6 10h1"/></svg></span>
+        <div style="flex:1"><b style="font-size:12.5px">내 앱</b><div style="font-size:11px;color:var(--ink3)">2개</div></div>
+        <span class="toggle"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--field);margin-top:8px">
+        <span class="grip"><svg viewBox="0 0 8 12"><path d="M1 2h1M1 6h1M1 10h1M6 2h1M6 6h1M6 10h1"/></svg></span>
+        <div style="flex:1"><b style="font-size:12.5px">훈장</b><div style="font-size:11px;color:var(--ink3)">검증 3 · 품앗이 4</div></div>
+        <span class="toggle off"></span>
+      </div>
+      <div class="hr"></div>
+      <div style="font-size:12.5px;font-weight:700">바탕색</div>
+      <div class="sws">
+        <span class="sw on" style="background:#EDE9E0"></span>
+        <span class="sw" style="background:#E3EBE6"></span>
+        <span class="sw" style="background:#E5EBF0"></span>
+        <span class="sw" style="background:#F1EBE0"></span>
+        <span class="sw" style="background:#EFDDD5"></span>
+      </div>
+      <div style="display:flex;gap:7px;margin-top:14px">
+        <button class="btn primary" style="flex:1">저장</button>
+        <button class="btn" data-go="main" style="flex:.6">취소</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<nav class="mnav" aria-label="모바일 메뉴">
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>피드</a>
+  <a href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M2.8 20c.6-3.4 3.1-5 6.2-5s5.6 1.6 6.2 5"/><path d="M16 5.4a3 3 0 0 1 0 5.6"/></svg>사람</a>
+  <a href="#" class="on"><svg viewBox="0 0 24 24"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="1.6"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="1.6"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="1.6"/></svg>모임</a>
+  <a href="#"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12Z"/></svg>쪽지</a>
+  <a href="#" data-go="edit"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c.7-3.7 3.5-5.4 7-5.4s6.3 1.7 7 5.4"/></svg>내 명패</a>
+</nav>
+
+<div class="foot">
+  <span>이 화면은 시안입니다. 인물과 수치는 예시 값입니다.</span>
+  <span class="sep"></span>
+  <span>C안 「모임 중심형」 · Beyondfolk 기본 틀 · 2026-12-11</span>
+</div>
+
+<script>
+  // 명패 살짝 보기
+  const people = {
+    "도담": { ini: "도", tone: "t-slate", meta: "@dodam · 연결 22 · 품앗이 15", line: "한 달에 한 판씩 게임을 끝냅니다. 규칙을 짜고 팀을 굴리는 일을 합니다.", tags: ["모임장", "게임 제작", "기획"] },
+    "미르": { ini: "미", tone: "t-terra", meta: "@mirr · 연결 14 · 품앗이 9", line: "픽셀 캐릭터를 그립니다. 작은 게임 팀에서 아트를 맡고 있어요.", tags: ["아트", "픽셀 아트", "디자인"] },
+    "한결": { ini: "한", tone: "t-forest", meta: "@hangyeol · 연결 8 · 품앗이 5", line: "작은 웹 도구를 만듭니다. 집중을 돕는 타이머를 새로 놓았어요.", tags: ["코드", "게임 제작"] },
+    "가람": { ini: "가", tone: "t-plank", meta: "@garam · 연결 5 · 품앗이 1", line: "효과음과 배경 소리를 맡습니다. 조용한 소리를 좋아해요.", tags: ["소리", "음악"] }
+  };
+  const peek = document.getElementById("peek");
+  document.addEventListener("click", (e) => {
+    const m = e.target.closest("[data-peek]");
+    if (m) {
+      e.preventDefault();
+      const p = people[m.getAttribute("data-peek")];
+      const av = document.getElementById("pkav");
+      av.textContent = p.ini;
+      av.className = "avatar l " + p.tone;
+      av.style.border = "3px solid var(--glass)";
+      av.style.boxShadow = "none";
+      document.getElementById("pkname").textContent = m.getAttribute("data-peek");
+      document.getElementById("pkmeta").textContent = p.meta;
+      document.getElementById("pkline").textContent = p.line;
+      document.querySelector("#peek .tags").innerHTML =
+        p.tags.map((t, i) => `<span class="tag ${i === 0 ? "t" : ""}">${t}</span>`).join("");
+      peek.hidden = false;
+      return;
+    }
+    if (e.target.closest("#pkclose") || e.target === peek) { peek.hidden = true; return; }
+    const g = e.target.closest("[data-go]");
+    if (g) { e.preventDefault(); go(g.getAttribute("data-go")); }
+  });
+
+  const main = document.querySelector(".app");
+  function go(name) {
+    const ed = document.getElementById("view-edit");
+    if (name === "edit") {
+      main.style.display = "none";
+      document.querySelector(".foot").style.display = "none";
+      ed.hidden = false;
+      window.scrollTo({ top: 0 });
+    } else {
+      main.style.display = "";
+      document.querySelector(".foot").style.display = "";
+      ed.hidden = true;
+      window.scrollTo({ top: 0 });
+    }
+  }
+  // 모임 고르기 (시안 인터랙션)
+  document.querySelectorAll(".gitem").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      document.querySelectorAll(".gitem").forEach((x) => x.classList.remove("on"));
+      el.classList.add("on");
+    });
+  });
+  document.querySelectorAll(".gsel button").forEach((el) => {
+    el.addEventListener("click", () => {
+      document.querySelectorAll(".gsel button").forEach((x) => x.classList.remove("on"));
+      el.classList.add("on");
+    });
+  });
+</script>
+<script>document.querySelectorAll(".tonesw a").forEach(a=>a.classList.toggle("on",a.dataset.tl===(document.documentElement.dataset.tone||"light")));</script>
+</body>
+</html>
