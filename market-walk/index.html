@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>장터 마을 — 걷기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+  :root{ --paper:#F8F5EF; --ink:#1D1E23; --muted:#6D6960; --line:#D9D3C6; }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:#E9E0CA;color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;}
+  #c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  #c.drag{cursor:grabbing}
+  .hud{position:fixed;z-index:5;pointer-events:none}
+  .title{left:18px;top:16px;display:flex;align-items:baseline;gap:8px;
+    background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+  .title b{font-size:13.5px;font-weight:650;letter-spacing:-.012em}
+  .title span{font-size:11.5px;color:var(--muted);letter-spacing:-.005em}
+  .hint{left:18px;bottom:18px;font-size:11.5px;color:#33302A;background:var(--paper);
+    border:1px solid var(--line);border-radius:8px;padding:6px 11px;letter-spacing:-.005em;white-space:nowrap}
+  .hint em{font-style:normal;color:var(--muted)}
+  .hint .t{display:none}
+  @media (pointer:coarse){ .hint .k{display:none} .hint .t{display:inline} }
+  #stick{position:fixed;left:0;top:0;width:116px;height:116px;border-radius:50%;
+    border:1px solid rgba(29,30,35,.16);background:rgba(248,245,239,.38);display:none;z-index:6;pointer-events:none}
+  #knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;
+    background:rgba(248,245,239,.92);border:1px solid rgba(29,30,35,.2)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud title"><b>장터 마을</b><span>걷기</span></div>
+<div class="hud hint">
+  <span class="k">이동 <em>WASD · 화살표</em> &nbsp;·&nbsp; 시점 <em>마우스 드래그</em></span>
+  <span class="t">이동 <em>왼쪽 조이스틱</em> &nbsp;·&nbsp; 시점 <em>오른쪽 드래그</em></span>
+</div>
+<div id="stick"><div id="knob"></div></div>
+
+<script src="lib/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const T = THREE;
+  const PI = Math.PI;
+  const DEG = PI / 180;
+
+  /* ---------------------------------------------------------------- 기본 도형 */
+
+  const matCache = new Map();
+  function mat(hex, o) {
+    o = o || {};
+    const key = hex + "|" + (o.emissive || 0) + "|" + (o.opacity != null ? o.opacity : 1) + "|" + (o.side || 0);
+    if (matCache.has(key)) return matCache.get(key);
+    const m = new T.MeshLambertMaterial({
+      color: hex,
+      flatShading: true,
+      transparent: o.opacity != null && o.opacity < 1,
+      opacity: o.opacity != null ? o.opacity : 1,
+      emissive: o.emissive || 0x000000,
+      side: o.side || T.FrontSide
+    });
+    matCache.set(key, m);
+    return m;
+  }
+
+  const geoCache = new Map();
+  function boxGeo(w, h, d) {
+    const k = w + "_" + h + "_" + d;
+    if (!geoCache.has(k)) geoCache.set(k, new T.BoxGeometry(w, h, d));
+    return geoCache.get(k);
+  }
+  function mk(parent, geo, hex, x, y, z, o) {
+    o = o || {};
+    const m = new T.Mesh(geo, mat(hex, o));
+    m.position.set(x || 0, y || 0, z || 0);
+    m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
+    m.castShadow = o.cast !== false;
+    m.receiveShadow = o.recv !== false;
+    parent.add(m);
+    return m;
+  }
+  function box(parent, w, h, d, hex, x, y, z, o) {
+    return mk(parent, boxGeo(w, h, d), hex, x, y, z, o);
+  }
+  function cyl(parent, rt, rb, h, seg, hex, x, y, z, o) {
+    return mk(parent, new T.CylinderGeometry(rt, rb, h, seg), hex, x, y, z, o);
+  }
+  function cone(parent, r, h, seg, hex, x, y, z, o) {
+    return mk(parent, new T.ConeGeometry(r, h, seg), hex, x, y, z, o);
+  }
+  function blob(parent, r, hex, x, y, z, o) {
+    return mk(parent, new T.IcosahedronGeometry(r, 0), hex, x, y, z, o);
+  }
+  function ground(parent, size, hex, y, o) {
+    const m = new T.Mesh(new T.PlaneGeometry(size, size), mat(hex, o));
+    m.rotation.x = -PI / 2;
+    m.position.y = y || 0;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  function group(parent, x, y, z, ry) {
+    const g = new T.Group();
+    g.position.set(x || 0, y || 0, z || 0);
+    g.rotation.y = ry || 0;
+    parent.add(g);
+    return g;
+  }
+  // 박공지붕(삼각기둥). 능선은 Z축.
+  function gableGeo(w, d, h) {
+    const s = new T.Shape();
+    s.moveTo(-w / 2, 0);
+    s.lineTo(w / 2, 0);
+    s.lineTo(0, h);
+    s.closePath();
+    const g = new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, steps: 1 });
+    g.translate(0, 0, -d / 2);
+    return g;
+  }
+
+  function lights(scene, cfg) {
+    scene.add(new T.HemisphereLight(cfg.sky, cfg.ground, cfg.hemi));
+    const d = new T.DirectionalLight(cfg.sun, cfg.sunI);
+    d.position.set(cfg.sunPos[0], cfg.sunPos[1], cfg.sunPos[2]);
+    d.castShadow = true;
+    d.shadow.mapSize.set(2048, 2048);
+    const sh = cfg.shadow || 40;
+    const cam = d.shadow.camera;
+    cam.left = -sh; cam.right = sh; cam.top = sh; cam.bottom = -sh;
+    cam.near = 1; cam.far = 400;
+    cam.updateProjectionMatrix();
+    d.shadow.bias = -0.0004;
+    d.shadow.normalBias = 0.03;
+    scene.add(d);
+    d.target.position.set(cfg.look[0], cfg.look[1], cfg.look[2]);
+    scene.add(d.target);
+    return d;
+  }
+
+  // 집: 기단 + 벽 + 박공지붕 + 용마루 + 문 + 창 (+차양/간판)
+  function house(parent, o) {
+    const g = group(parent, o.x, o.y || 0, o.z, o.ry || 0);
+    const w = o.w, d = o.d, h = o.h;
+    box(g, w, h, d, o.wall, 0, h / 2, 0);
+    box(g, w + 0.34, 0.28, d + 0.34, o.plinth || 0xC9B695, 0, 0.14, 0);
+    const rh = o.roofH != null ? o.roofH : Math.min(1.55, w * 0.34);
+    mk(g, gableGeo(w + 0.92, d + 1.05, rh), o.roof, 0, h + 0.28, 0);
+    box(g, 0.26, 0.17, d + 1.08, o.ridge || o.roof, 0, h + 0.28 + rh - 0.02, 0);
+    const wood = o.wood || 0x6E4A32;
+    box(g, 0.82, 1.34, 0.12, wood, 0, 0.67 + 0.2, d / 2 + 0.05);
+    const winMat = { emissive: o.winGlow || 0x000000 };
+    const wy = h * (o.winY || 0.6);
+    box(g, 0.5, 0.46, 0.1, o.win || 0x3C4A56, -w * 0.29, wy, d / 2 + 0.05, winMat);
+    box(g, 0.5, 0.46, 0.1, o.win || 0x3C4A56, w * 0.29, wy, d / 2 + 0.05, winMat);
+    if (o.sideWin !== false) {
+      box(g, 0.1, 0.44, 0.5, o.win || 0x3C4A56, -w / 2 - 0.05, wy, 0, winMat);
+      box(g, 0.1, 0.44, 0.5, o.win || 0x3C4A56, w / 2 + 0.05, wy, 0, winMat);
+    }
+    if (o.awning) {
+      box(g, w * 0.86, 0.14, 1.5, o.awning, 0, h * 0.78, d / 2 + 0.75, { rx: 0.12 });
+      box(g, w * 0.86, 0.42, 0.1, o.awning, 0, h * 0.78 - 0.26, d / 2 + 1.42, { cast: false });
+    }
+    if (o.sign) {
+      box(g, w * 0.7, 0.55, 0.16, o.sign, 0, h - 0.42, d / 2 + 0.08, { cast: false });
+    }
+    if (o.chimney) {
+      box(g, 0.5, 1.1, 0.5, o.chimney, w * 0.28, h + rh * 0.6, -d * 0.2);
+    }
+    return g;
+  }
+
+  function broadleaf(parent, x, y, z, s, hex) {
+    s = s || 1;
+    box(parent, 0.32 * s, 1.15 * s, 0.32 * s, 0x6B4A33, x, y + 0.57 * s, z);
+    blob(parent, 1.2 * s, hex || 0x5E8C4B, x, y + 1.15 * s + 0.95 * s, z);
+  }
+  function conifer(parent, x, y, z, s, hex) {
+    s = s || 1;
+    box(parent, 0.3 * s, 1.0 * s, 0.3 * s, 0x6B4A33, x, y + 0.5 * s, z);
+    cone(parent, 1.15 * s, 2.4 * s, 6, hex || 0x4C7A46, x, y + 1.0 * s + 1.2 * s, z);
+    cone(parent, 0.82 * s, 1.7 * s, 6, hex || 0x4C7A46, x, y + 1.0 * s + 2.45 * s, z);
+  }
+
+  /* ---------------------------------------------------------- 충돌체 */
+
+  const PLAYER_R = 0.42;
+  const BOUND = 33.4;               // 경계 벽 안쪽 반지름(벽 안쪽 면 33.75)
+  const colliders = [];
+
+  function colCircle(x, z, r, h) { colliders.push({ t: 0, x: x, z: z, r: r, h: h || 2 }); }
+  function colBox(x, z, hw, hd, ry, h) {
+    ry = ry || 0;
+    colliders.push({ t: 1, x: x, z: z, hw: hw, hd: hd, h: h || 2, c: Math.cos(ry), s: Math.sin(ry) });
+  }
+  // 카메라만 피하는 영역 — 차양·처마처럼 사람은 지나가도 카메라는 빠져야 하는 곳
+  function colCam(x, z, hw, hd, ry, h) {
+    ry = ry || 0;
+    colliders.push({ t: 1, camOnly: true, x: x, z: z, hw: hw, hd: hd, h: h || 2, c: Math.cos(ry), s: Math.sin(ry) });
+  }
+
+  // 카메라가 물체를 뚫지 않도록: 점 하나가 (위 높이까지) 막히는지
+  function blockedAt(x, z, y, pad) {
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (y > c.h + 0.35) continue;
+      if (c.t === 0) {
+        const dx = x - c.x, dz = z - c.z, m = c.r + pad;
+        if (dx * dx + dz * dz < m * m) return true;
+      } else {
+        const dx = x - c.x, dz = z - c.z;
+        const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+        if (Math.abs(lx) < c.hw + pad && Math.abs(lz) < c.hd + pad) return true;
+      }
+    }
+    return false;
+  }
+
+  function collide(px, pz) {
+    const R = PLAYER_R;
+    for (let it = 0; it < 2; it++) {
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (c.camOnly) continue;
+        if (c.t === 0) {
+          const dx = px - c.x, dz = pz - c.z, m = c.r + R;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < m * m) {
+            const d = Math.sqrt(d2) || 1e-4;
+            px = c.x + dx / d * m;
+            pz = c.z + dz / d * m;
+          }
+        } else {
+          const dx = px - c.x, dz = pz - c.z;
+          let lx = dx * c.c - dz * c.s;
+          let lz = dx * c.s + dz * c.c;
+          const qx = Math.max(-c.hw, Math.min(c.hw, lx));
+          const qz = Math.max(-c.hd, Math.min(c.hd, lz));
+          const ddx = lx - qx, ddz = lz - qz;
+          const d2 = ddx * ddx + ddz * ddz;
+          if (d2 < R * R) {
+            if (d2 > 1e-8) {
+              const d = Math.sqrt(d2), p = (R - d) / d;
+              lx += ddx * p; lz += ddz * p;
+            } else {
+              const ox = c.hw - Math.abs(lx), oz = c.hd - Math.abs(lz);
+              if (ox < oz) lx = (lx < 0 ? -1 : 1) * (c.hw + R);
+              else lz = (lz < 0 ? -1 : 1) * (c.hd + R);
+            }
+            px = c.x + lx * c.c + lz * c.s;
+            pz = c.z - lx * c.s + lz * c.c;
+          }
+        }
+      }
+      const rr = Math.hypot(px, pz), lim = BOUND - R;
+      if (rr > lim) { px *= lim / rr; pz *= lim / rr; }
+    }
+    return [px, pz];
+  }
+
+  /* ------------------------------------------------------- 장터 마을 */
+
+  function stall(parent, x, z, ry, c1, c2) {
+    const g = group(parent, x, 0, z, ry);
+    [[-1.65, -1.65], [1.65, -1.65], [-1.65, 1.65], [1.65, 1.65]].forEach(function (p) {
+      box(g, 0.15, 2.45, 0.15, 0x7C5636, p[0], 1.22, p[1]);
+    });
+    const roof = new T.Group();
+    roof.rotation.x = -0.07;
+    g.add(roof);
+    for (let i = 0; i < 5; i++) {
+      box(roof, 0.86, 0.14, 4.3, i % 2 ? c1 : c2, -1.72 + i * 0.86, 2.56, 0);
+    }
+    box(g, 3.4, 0.5, 0.1, c1, 0, 2.28, 2.06);
+    box(g, 3.2, 0.82, 1.3, 0x9A6E44, 0, 0.41, 0.75);
+    box(g, 3.3, 0.08, 1.4, 0xB08256, 0, 0.86, 0.75, { cast: false });
+    const goods = [0xD9A03F, 0xA9552F, 0x6F9147, 0xCE6F45];
+    for (let i = 0; i < 5; i++) {
+      box(g, 0.4, 0.28, 0.4, goods[i % 4], -1.25 + i * 0.62, 1.04, 0.7);
+    }
+    box(g, 0.66, 0.52, 0.66, 0x8A5F3C, 1.3, 1.12, -0.6);
+    colBox(x, z, 1.82, 2.22, ry, 2.75);
+    return g;
+  }
+
+  const PLAZA_TOP = 0.16;
+
+  function groundY(x, z) {
+    const r = Math.hypot(x, z);
+    if (r < 11.4) return 0.18;
+    if (r < 12.5) return 0.15;
+    return 0.04;
+  }
+
+  function buildMarket() {
+    const s = new T.Scene();
+    s.background = new T.Color(0xE9E0CA);
+    lights(s, {
+      sky: 0xF3E9D2, ground: 0xBE9F73, hemi: 0.76,
+      sun: 0xFFE9C4, sunI: 1.04, sunPos: [36, 52, 26],
+      shadow: 46, look: [0, 2, 0]
+    });
+
+    ground(s, 1400, 0xBEA574, -0.02);
+
+    // 골목 포장 — 광장에서 네 갈래 (집 사이 틈으로)
+    [30, 120, 210, 300].forEach(function (a) {
+      const r = a * DEG;
+      box(s, 4.8, 0.1, 23.4, 0xD2C4A2, Math.cos(r) * 22.2, 0.02, Math.sin(r) * 22.2,
+        { ry: -r + PI / 2, cast: false });
+    });
+
+    // 광장 바닥
+    cyl(s, 12.4, 12.4, 0.2, 44, 0xB9A783, 0, 0.05, 0, { cast: false });
+    cyl(s, 11.4, 11.4, 0.22, 44, 0xD8CBA9, 0, 0.07, 0, { cast: false });
+    cyl(s, 3.4, 3.4, 0.24, 24, 0xC5B48F, 0, 0.06, 0, { cast: false });
+    for (let i = 0; i < 44; i++) {
+      const a = i / 44 * PI * 2;
+      box(s, 1.6, 0.05, 1.05, i % 2 ? 0xCDBD9B : 0xD3C4A4,
+        Math.cos(a) * 11.5, 0.175, Math.sin(a) * 11.5, { ry: a, cast: false });
+    }
+
+    // 우물
+    cyl(s, 1.75, 1.92, 1.05, 12, 0xB6A382, 0, 0.75, 0);
+    cyl(s, 1.4, 1.4, 0.12, 12, 0x3B3830, 0, 1.26, 0, { cast: false });
+    [[-1.5, 0], [1.5, 0]].forEach(function (p) {
+      box(s, 0.2, 1.9, 0.2, 0x7C5636, p[0], 1.9, p[1]);
+    });
+    mk(s, gableGeo(3.8, 2.4, 0.9), 0xB9633C, 0, 2.85, 0);
+    box(s, 0.13, 0.9, 0.13, 0x8A5F3C, 0, 2.2, 0, { cast: false });
+    colCircle(0, 0, 2.12, 2.9);
+
+    // 천막 좌판 — 안쪽 5, 바깥 6
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * PI * 2 + 0.3;
+      stall(s, Math.cos(a) * 7.4, Math.sin(a) * 7.4, -a + PI / 2, 0xE0703A, 0xEFDFBE);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * PI * 2 + 0.52;
+      stall(s, Math.cos(a) * 10.6, Math.sin(a) * 10.6, -a + PI / 2, 0xEFDFBE, 0xE0703A);
+    }
+
+    // 광장을 감싸는 상가 — 골목이 지나갈 자리는 비워 둔다
+    const mWalls = [0xE8D6AF, 0xDFC79C, 0xD9BE8E, 0xEADCC0];
+    const mRoofs = [0xB9633C, 0xE9DCC0, 0x8E5B44, 0xC97A4C];
+    const R = 25;
+    for (let i = 0; i < 12; i++) {
+      const a = (15 + i * 30) * DEG;
+      const px = Math.cos(a) * R, pz = Math.sin(a) * R;
+      const w = 6.8 + (i % 3) * 0.3;
+      const d = 6.2 + (i % 2) * 0.5;
+      const h = 4.3 + (i % 4) * 0.55;
+      const ry = Math.atan2(-Math.cos(a), -Math.sin(a));
+      house(s, {
+        x: px, z: pz, w: w, d: d, h: h, ry: ry,
+        wall: mWalls[i % 4], roof: mRoofs[(i + (i % 3)) % 4], plinth: 0xC2AE8B,
+        awning: i % 3 === 0 ? 0xE0703A : (i % 3 === 1 ? 0xEFDFBE : null),
+        sign: i % 4 === 2 ? 0xB9633C : null,
+        chimney: i % 2 ? 0x8E5B44 : null,
+        win: 0x46505A
+      });
+      colBox(px, pz, w / 2 + 0.18, d / 2 + 0.18, ry, h + 1.9);
+      if (i % 3 !== 2) colCam(px, pz, w / 2 + 0.5, d / 2 + 1.5, ry, h * 0.78 + 0.2);
+    }
+
+    // 좌판 옆 상자·자루·수레
+    [[-8.8, 3.4], [9.4, 2.6], [-9.6, -3.8], [8.0, -6.4], [2.6, 10.8], [-3.6, -9.6]].forEach(function (p, i) {
+      box(s, 0.9, 0.78, 0.9, i % 2 ? 0xA9552F : 0x8A5F3C, p[0], 0.42, p[1]);
+      box(s, 0.68, 0.58, 0.68, 0xD9A03F, p[0] + 0.2, 1.1, p[1] + 0.1, { ry: 0.2 });
+      colCircle(p[0], p[1], 0.78, 1.5);
+    });
+    [[-15.5, 6.5], [16.2, -8.2], [-6, -16.5], [12, 13.5]].forEach(function (p) {
+      blob(s, 0.55, 0xC7B48C, p[0], 0.5, p[1]);
+    });
+    (function () {
+      const g = group(s, -4.2, 0, 12.4, 0.4);
+      box(g, 2.6, 0.2, 1.6, 0xA1784B, 0, 0.85, 0);
+      [[-1.1, -0.85], [1.1, -0.85], [-1.1, 0.85], [1.1, 0.85]].forEach(function (p) {
+        mk(g, new T.CylinderGeometry(0.55, 0.55, 0.14, 10), 0x7A5A38, p[0], 0.55, p[1], { rz: PI / 2 });
+      });
+      box(g, 2.2, 0.5, 1.2, 0xD9A03F, 0, 1.2, 0);
+      colBox(-4.2, 12.4, 1.4, 0.95, 0.4, 1.5);
+    })();
+
+    // 광장 가장자리 나무
+    [[-13.5, -9], [13, 9.5], [-12, 12], [11, -13]].forEach(function (p) {
+      broadleaf(s, p[0], 0, p[1], 1.0);
+      colCircle(p[0], p[1], 0.42, 3.4);
+    });
+    // 집 뒤쪽 나무
+    [[-19, 19], [19, -19], [21, 17], [-21, -17], [30, -6], [-30, 7], [5, 31], [-7, -31]].forEach(function (p, i) {
+      if (i % 3 === 2) conifer(s, p[0], 0, p[1], 1.05, 0x4E7A46);
+      else broadleaf(s, p[0], 0, p[1], 1.1);
+      colCircle(p[0], p[1], 0.42, 3.6);
+    });
+
+    // 경계 돌담
+    const BW = 34;
+    for (let i = 0; i < 56; i++) {
+      const a = i / 56 * PI * 2;
+      const g = group(s, Math.cos(a) * BW, 0, Math.sin(a) * BW, -a + PI / 2);
+      box(g, 3.9, 0.86, 0.5, 0xC0AE8B, 0, 0.43, 0);
+      box(g, 3.96, 0.14, 0.68, 0xD3C4A4, 0, 0.92, 0, { cast: false });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * PI * 2 + 0.02;
+      const g = group(s, Math.cos(a) * BW, 0, Math.sin(a) * BW, -a + PI / 2);
+      box(g, 0.7, 1.5, 0.7, 0xB6A47F, 0, 0.75, 0);
+      box(g, 0.82, 0.16, 0.82, 0xD3C4A4, 0, 1.56, 0, { cast: false });
+    }
+
+    // 담 밖 먼 집들 — 시선 끝만 채운다
+    const oWalls = [0xE3D0A8, 0xDCC59B, 0xE7D7B6];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * PI * 2 + 0.34;
+      const rr = 45 + (i % 3) * 3.2;
+      const w = 8 + (i % 3) * 1.4, d = 7 + (i % 2);
+      house(s, {
+        x: Math.cos(a) * rr, z: Math.sin(a) * rr, w: w, d: d, h: 4.4 + (i % 3) * 0.7,
+        ry: Math.atan2(-Math.cos(a), -Math.sin(a)) + (i % 2 ? 0.06 : -0.05),
+        wall: oWalls[i % 3], roof: mRoofs[i % 4], plinth: 0xC2AE8B, chimney: 0x8E5B44
+      });
+    }
+
+    // 아주 먼 낮은 산등성이 — 수평선을 메운다
+    [[-120, -96, 46, 13], [-52, -128, 54, 15], [34, -124, 50, 12], [104, -88, 44, 14],
+     [-146, 24, 58, 12], [140, 36, 62, 13], [-70, 132, 60, 12], [66, 138, 56, 11]
+    ].forEach(function (h) {
+      cone(s, h[2], h[3], 7, 0xBCC098, h[0], h[3] / 2 - 3, h[1], { cast: false, recv: false });
+    });
+
+    return s;
+  }
+
+  /* --------------------------------------------------------- 아바타 */
+
+  function buildAvatar() {
+    const root = new T.Group();          // 위치·회전
+    const bob = new T.Group();           // 걷기 흔들림
+    root.add(bob);
+
+    const coat = 0x3A5A62, pants = 0x2F3B44, skin = 0xE3C09B, hair = 0x3B2E27, shoe = 0x262E33;
+
+    // 다리 (엉덩이 축)
+    const legs = [];
+    [-0.17, 0.17].forEach(function (x) {
+      const hip = new T.Group();
+      hip.position.set(x, 0.72, 0);
+      bob.add(hip);
+      box(hip, 0.24, 0.62, 0.26, pants, 0, -0.31, 0);
+      box(hip, 0.26, 0.14, 0.4, shoe, 0, -0.66, 0.06);
+      legs.push(hip);
+    });
+
+    // 몸통
+    box(bob, 0.62, 0.76, 0.4, coat, 0, 1.08, 0);
+    box(bob, 0.64, 0.12, 0.42, 0x2F4A51, 0, 1.44, 0, { cast: false });   // 어깨 띠
+    box(bob, 0.4, 0.4, 0.1, 0xC8B08A, 0, 1.05, 0.2, { cast: false });    // 앞치마
+
+    // 팔 (어깨 축)
+    const arms = [];
+    [-0.4, 0.4].forEach(function (x) {
+      const sh = new T.Group();
+      sh.position.set(x, 1.4, 0);
+      bob.add(sh);
+      box(sh, 0.17, 0.56, 0.19, coat, 0, -0.28, 0);
+      box(sh, 0.15, 0.16, 0.17, skin, 0, -0.62, 0);
+      arms.push(sh);
+    });
+
+    // 목·머리
+    box(bob, 0.2, 0.12, 0.2, skin, 0, 1.52, 0, { cast: false });
+    mk(bob, new T.IcosahedronGeometry(0.27, 1), skin, 0, 1.72, 0);
+    mk(bob, new T.SphereGeometry(0.288, 12, 7, 0, PI * 2, 0, PI * 0.58), hair, 0, 1.725, -0.012, { cast: false });
+    box(bob, 0.5, 0.16, 0.12, hair, 0, 1.83, -0.19, { cast: false });
+    box(bob, 0.08, 0.045, 0.04, 0x2B2320, -0.1, 1.73, 0.255, { cast: false });
+    box(bob, 0.08, 0.045, 0.04, 0x2B2320, 0.1, 1.73, 0.255, { cast: false });
+
+    // 발밑 그림자 대용 — 아주 옅은 판
+    const disc = new T.Mesh(new T.CircleGeometry(0.52, 20), mat(0x6B4A33, { opacity: 0.16, side: T.DoubleSide }));
+    disc.rotation.x = -PI / 2;
+    disc.position.y = 0.012;
+    disc.receiveShadow = false;
+    root.add(disc);
+
+    return { root: root, bob: bob, legs: legs, arms: arms };
+  }
+
+  /* ---------------------------------------------------------- 구동부 */
+
+  const canvas = document.getElementById("c");
+  const renderer = new T.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.NoToneMapping;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+
+  const scene = buildMarket();
+  const av = buildAvatar();
+  scene.add(av.root);
+
+  const camera = new T.PerspectiveCamera(52, 1, 0.1, 1400);
+
+  const P = {
+    x: 4.2, z: 13.2, y: 0.18,
+    yaw: PI,          // 보는 방향(모델 +z 기준)
+    camYaw: PI,
+    camPitch: 0.38,
+    speed: 0,
+    bobT: 0
+  };
+
+  // 확인용: ?x=&z=&yaw= 로 시작 지점을 바꿀 수 있게
+  (function () {
+    try {
+      const q = new URLSearchParams(location.search);
+      const qx = parseFloat(q.get("x")), qz = parseFloat(q.get("z")), qy = parseFloat(q.get("yaw"));
+      if (isFinite(qx)) P.x = qx;
+      if (isFinite(qz)) P.z = qz;
+      if (isFinite(qy)) { P.camYaw = qy; P.yaw = qy; }
+    } catch (_) {}
+  })();
+  const start = collide(P.x, P.z);
+  P.x = start[0];
+  P.z = start[1];
+  const vel = { x: 0, z: 0 };
+  let DIST = 6.6;                 // 세로 화면에서는 더 멀리서
+  const SPEED = 3.9;
+
+  const camPos = new T.Vector3();
+  const camLook = new T.Vector3();
+  let camInit = false;
+  let camDist = 6.6;
+
+  function resize() {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    DIST = h > w * 1.15 ? 8.9 : 6.6;
+  }
+  window.addEventListener("resize", resize);
+
+  function lerpAngle(a, b, t) {
+    let d = (b - a) % (PI * 2);
+    if (d > PI) d -= PI * 2;
+    if (d < -PI) d += PI * 2;
+    return a + d * t;
+  }
+
+  /* --- 입력 */
+  const keys = Object.create(null);
+  const KEYMAP = {
+    KeyW: "f", ArrowUp: "f",
+    KeyS: "b", ArrowDown: "b",
+    KeyA: "l", ArrowLeft: "l",
+    KeyD: "r", ArrowRight: "r"
+  };
+  window.addEventListener("keydown", function (e) {
+    const k = KEYMAP[e.code];
+    if (k) { keys[k] = true; e.preventDefault(); }
+  });
+  window.addEventListener("keyup", function (e) {
+    const k = KEYMAP[e.code];
+    if (k) { keys[k] = false; e.preventDefault(); }
+  });
+  window.addEventListener("blur", function () { keys.f = keys.b = keys.l = keys.r = false; });
+
+  /* --- 조이스틱(터치) */
+  const stickEl = document.getElementById("stick");
+  const knobEl = document.getElementById("knob");
+  const stick = { on: false, id: -1, x: 0, y: 0, cx: 0, cy: 0 };
+  const STICK_R = 52;
+
+  function stickStart(e) {
+    stick.on = true;
+    stick.id = e.pointerId;
+    stick.cx = e.clientX;
+    stick.cy = e.clientY;
+    stickEl.style.left = (e.clientX - 58) + "px";
+    stickEl.style.top = (e.clientY - 58) + "px";
+    stickEl.style.display = "block";
+    knobEl.style.transform = "translate(0px,0px)";
+    stick.x = stick.y = 0;
+  }
+  function stickMove(e) {
+    let dx = e.clientX - stick.cx;
+    let dy = e.clientY - stick.cy;
+    const d = Math.hypot(dx, dy) || 1;
+    const cl = Math.min(d, STICK_R);
+    knobEl.style.transform = "translate(" + (dx / d * cl) + "px," + (dy / d * cl) + "px)";
+    stick.x = (dx / d) * (cl / STICK_R);
+    stick.y = -(dy / d) * (cl / STICK_R);
+  }
+  function stickEnd() {
+    stick.on = false;
+    stick.id = -1;
+    stick.x = stick.y = 0;
+    stickEl.style.display = "none";
+  }
+
+  /* --- 시점 드래그 */
+  const look = { on: false, id: -1, x: 0, y: 0 };
+
+  canvas.addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch" && e.clientX < window.innerWidth * 0.45 && !stick.on) {
+      stickStart(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    look.on = true;
+    look.id = e.pointerId;
+    look.x = e.clientX;
+    look.y = e.clientY;
+    canvas.classList.add("drag");
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+
+  canvas.addEventListener("pointermove", function (e) {
+    if (stick.on && e.pointerId === stick.id) { stickMove(e); return; }
+    if (!look.on || e.pointerId !== look.id) return;
+    const dx = e.clientX - look.x;
+    const dy = e.clientY - look.y;
+    look.x = e.clientX;
+    look.y = e.clientY;
+    P.camYaw -= dx * 0.0042;
+    P.camPitch = Math.max(-0.12, Math.min(1.02, P.camPitch + dy * 0.0032));
+  });
+
+  function pointerUp(e) {
+    if (stick.on && e.pointerId === stick.id) stickEnd();
+    if (look.on && e.pointerId === look.id) {
+      look.on = false;
+      canvas.classList.remove("drag");
+    }
+  }
+  window.addEventListener("pointerup", pointerUp);
+  window.addEventListener("pointercancel", pointerUp);
+
+  /* --- 진행 */
+  let last = performance.now();
+
+  function step(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+
+    // 입력 → 카메라 기준 이동
+    let ix = (keys.r ? 1 : 0) - (keys.l ? 1 : 0);
+    let iz = (keys.f ? 1 : 0) - (keys.b ? 1 : 0);
+    if (stick.on) { ix += stick.x; iz += stick.y; }
+    const mag = Math.hypot(ix, iz);
+
+    let tx = 0, tz = 0;
+    if (mag > 0.06) {
+      const nx = ix / mag, nz = iz / mag;
+      const fx = Math.sin(P.camYaw), fz = Math.cos(P.camYaw);
+      const rx = -fz, rz = fx;
+      tx = (fx * nz + rx * nx) * SPEED;
+      tz = (fz * nz + rz * nx) * SPEED;
+    }
+    const acc = Math.min(1, dt * 13);
+    vel.x += (tx - vel.x) * acc;
+    vel.z += (tz - vel.z) * acc;
+
+    const nx2 = P.x + vel.x * dt;
+    const nz2 = P.z + vel.z * dt;
+    const solved = collide(nx2, nz2);
+    // 막혔으면 그 축 속도를 줄인다(벽에 붙어 떨리지 않게)
+    if (Math.abs(solved[0] - nx2) > 1e-4) vel.x *= 0.4;
+    if (Math.abs(solved[1] - nz2) > 1e-4) vel.z *= 0.4;
+    P.x = solved[0];
+    P.z = solved[1];
+
+    P.speed = Math.hypot(vel.x, vel.z);
+    const gy = groundY(P.x, P.z);
+    P.y += (gy - P.y) * Math.min(1, dt * 9);
+
+    if (P.speed > 0.45) {
+      const ty = Math.atan2(vel.x, vel.z);
+      P.yaw = lerpAngle(P.yaw, ty, Math.min(1, dt * 11));
+      P.bobT += dt * (5.2 + P.speed * 1.15);
+    } else {
+      P.bobT += dt * 1.4;
+    }
+
+    // 아바타 자세
+    av.root.position.set(P.x, P.y, P.z);
+    av.root.rotation.y = P.yaw;
+    const walk = Math.min(1, P.speed / SPEED);
+    const s1 = Math.sin(P.bobT * 2);
+    av.bob.position.y = Math.abs(s1) * 0.035 * walk;
+    av.bob.rotation.z = s1 * 0.022 * walk;
+    av.bob.rotation.x = 0.05 * walk;
+    av.legs[0].rotation.x = s1 * 0.52 * walk;
+    av.legs[1].rotation.x = -s1 * 0.52 * walk;
+    av.arms[0].rotation.x = -s1 * 0.44 * walk;
+    av.arms[1].rotation.x = s1 * 0.44 * walk;
+
+    // 3인칭 추적 카메라 — 물체가 사이에 있으면 당겨진다
+    const fx2 = Math.sin(P.camYaw), fz2 = Math.cos(P.camYaw);
+    let dist = DIST;
+    for (let i = 1; i <= 10; i++) {
+      const t = i / 10, dd = DIST * t;
+      const hz = dd * Math.cos(P.camPitch);
+      if (blockedAt(P.x - fx2 * hz, P.z - fz2 * hz, P.y + 1.15 + dd * Math.sin(P.camPitch), 0.35)) {
+        dist = Math.max(1.9, dd - 0.55);
+        break;
+      }
+    }
+    camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 22 : 6));
+    const horiz = camDist * Math.cos(P.camPitch);
+    const hgt = 1.15 + camDist * Math.sin(P.camPitch);
+    const want = new T.Vector3(P.x - fx2 * horiz, P.y + hgt, P.z - fz2 * horiz);
+    if (want.y < P.y + 0.9) want.y = P.y + 0.9;
+    if (!camInit) { camPos.copy(want); camInit = true; }
+    else camPos.lerp(want, 1 - Math.exp(-dt * 11));
+
+    camera.position.copy(camPos);
+    camLook.set(P.x, P.y + 1.25, P.z);
+    camera.lookAt(camLook);
+
+    renderer.render(scene, camera);
+    window.__frames = (window.__frames || 0) + 1;
+    requestAnimationFrame(step);
+  }
+
+  resize();
+  av.root.position.set(P.x, P.y, P.z);
+  av.root.rotation.y = P.yaw;
+  requestAnimationFrame(step);
+
+  window.__walk = {
+    pos: function () { return [P.x, P.z]; },
+    state: function () {
+      return { x: P.x, z: P.z, y: P.y, yaw: P.camYaw, pitch: P.camPitch,
+               speed: P.speed, faces: P.yaw, cam: camDist, colliders: colliders.length,
+               camPos: [camera.position.x, camera.position.y, camera.position.z] };
+    },
+    setYaw: function (v) { P.camYaw = v; },
+    setPos: function (x, z) { P.x = x; P.z = z; vel.x = 0; vel.z = 0; camInit = false; },
+    distTo: function (x, z) { return Math.hypot(P.x - x, P.z - z); }
+  };
+  window.__scene = scene;
+  window.__camera = camera;
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
