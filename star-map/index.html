@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>현상금 항로 — 임무판·인물 초상 미리보기</title>
+<style>
+  :root{
+    --bg:#0B1220; --panel:#111B2D; --card:#17233A; --card2:#1D2B45; --line:#26354F;
+    --txt:#E9EEF6; --sub:#93A6BC; --dim:#64798F; --amber:#D9952E; --red:#C8604C; --ok:#3FA28E;
+    --bell:#5F84B0; --ser:#2F9A8F; --tar:#B25E3C; --or:#C29A4A; --hal:#6FA5C4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#05080F;color:var(--txt);
+    font-family:'Noto Sans KR','Noto Sans CJK KR',-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+  #app{max-width:360px;margin:0 auto;min-height:100vh;background:var(--bg);position:relative;
+    display:flex;flex-direction:column;padding-bottom:56px}
+  header{position:sticky;top:0;z-index:5;background:linear-gradient(#0B1220 82%,rgba(11,18,32,0));padding:12px 14px 8px}
+  .brand{font-size:17px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:baseline;gap:8px}
+  .brand small{font-size:10px;font-weight:500;color:var(--sub);letter-spacing:0}
+  .brand .rule{height:3px;width:26px;background:var(--amber);border-radius:2px;margin-right:2px;transform:translateY(-4px)}
+  main{flex:1;padding:0 12px 12px}
+  .tab{display:none}.tab.on{display:block}
+  nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:360px;display:flex;
+    background:#0A101C;border-top:1px solid var(--line);z-index:9;height:52px}
+  nav button{flex:1;background:none;border:0;color:var(--dim);font:600 12px 'Noto Sans KR',sans-serif;cursor:pointer}
+  nav button.on{color:var(--txt);box-shadow:inset 0 2px 0 var(--amber)}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--sub);
+    border-radius:999px;padding:5px 10px;font:600 11px 'Noto Sans KR',sans-serif;cursor:pointer}
+  .chip.on{background:var(--card2);color:var(--txt);border-color:#3C5478}
+  .turnbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;padding:6px 10px;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px}
+  .turnbar b{font-size:12px}
+  .turnbar span{font-size:10px;color:var(--sub)}
+  .step{display:flex;gap:6px}
+  .step button{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--card);
+    color:var(--txt);font-size:13px;line-height:1;cursor:pointer}
+  .mcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 10px 9px;margin-bottom:8px;
+    cursor:pointer;position:relative;overflow:hidden}
+  .mcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,#39496A)}
+  .mrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .tchip{font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:#243453;color:#CFE0F5}
+  .tchip.sys{color:#08121E;background:var(--c,#5F84B0)}
+  .diff{font-size:10px;color:var(--sub);margin-left:auto;letter-spacing:.02em}
+  .mcard h3{margin:5px 0 6px;font-size:14px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+  .iss{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+  .iss img{width:26px;height:26px;border-radius:50%;object-fit:cover;object-position:50% 18%;
+    border:1.5px solid var(--c,#5F84B0);background:#0E1626}
+  .iss .ph{width:26px;height:26px;border-radius:50%;background:#243453;display:flex;align-items:center;
+    justify-content:center;font-size:10px;color:var(--sub);border:1.5px solid var(--line)}
+  .iss b{font-size:11px;display:block;line-height:1.15}
+  .iss span{font-size:10px;color:var(--sub);display:block}
+  .oneline{margin:0 0 7px;font-size:11px;line-height:1.45;color:#B9C8DA}
+  .rew{display:flex;gap:5px;flex-wrap:wrap}
+  .rw{font-size:10px;font-weight:600;background:#0F1A2C;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:#D7E3F2}
+  .rw.rec{color:#0B1220;background:var(--amber);border-color:var(--amber)}
+  .dev{display:inline-block;margin-top:6px;font-size:10px;font-weight:700;color:#FFD79A;background:#3A2A12;
+    border:1px solid #6B4A1C;border-radius:5px;padding:2px 6px}
+  .note{font-size:10px;color:var(--dim);line-height:1.5;margin:8px 2px 0}
+  /* detail */
+  .back{border:0;background:none;color:var(--sub);font:600 11px 'Noto Sans KR',sans-serif;padding:2px 0 8px;cursor:pointer}
+  .dtitle{font-size:19px;font-weight:800;letter-spacing:-.02em;margin:2px 0 6px;line-height:1.22}
+  .dhead{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+  .issuer{display:flex;gap:10px;align-items:center}
+  .issuer img{width:86px;height:112px;border-radius:8px;object-fit:cover;border:1.5px solid var(--c,#5F84B0)}
+  .issuer .ph{width:86px;height:112px;border-radius:8px;background:#243453;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--sub);border:1.5px solid var(--line)}
+  .issuer b{font-size:13px;display:block}
+  .issuer span{font-size:11px;color:var(--sub);display:block;margin-top:2px;line-height:1.35}
+  .sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+  .sec h4{margin:0 0 6px;font-size:10px;font-weight:700;color:var(--sub);letter-spacing:.08em}
+  .sec p{margin:0;font-size:12px;line-height:1.5}
+  .fail{color:#F0B5A8}
+  .opt{background:var(--card2);border:1px solid #31496C;border-radius:10px;padding:9px;margin-bottom:7px}
+  .opt .q{font-size:12px;font-weight:700;line-height:1.35;margin-bottom:5px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .opt .q span.t{margin-right:auto}
+  .opt .p{flex:0 0 auto;font-size:10px;font-weight:700;color:#08121E;background:var(--ok);border-radius:5px;padding:2px 6px;white-space:nowrap}
+  .opt .res{font-size:11px;color:#C3D2E3;line-height:1.45}
+  .opt .rn{font-size:10px;font-weight:700;color:#D7E3F2;margin-bottom:3px;display:flex;gap:4px;flex-wrap:wrap}
+  .foot{font-size:10px;color:var(--dim);line-height:1.55;margin:6px 2px 0}
+  /* cast */
+  .castgroup{margin:2px 0 12px}
+  .castgroup h3{font-size:12px;margin:0 0 6px;display:flex;align-items:center;gap:6px}
+  .castgroup h3 i{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}
+  .castgroup h3 span{font-size:10px;color:var(--dim);font-weight:500}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ccard{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .ccard img{width:100%;display:block;aspect-ratio:3/4;object-fit:cover;background:#0E1626}
+  .ccard .cb{padding:6px 7px 7px}
+  .ccard b{font-size:12px;display:block;letter-spacing:-.01em}
+  .ccard span{font-size:10px;color:var(--sub);display:block;margin-top:1px;line-height:1.3}
+  .ccard em{font-style:normal;font-size:9px;color:var(--dim);display:block;margin-top:3px}
+  .legend{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 10px}
+  .legend span{font-size:9px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:2px 5px}
+  .legend span i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;background:var(--c)}
+  .empty{font-size:11px;color:var(--dim);padding:14px 4px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><span class="rule"></span>현상금 항로<small>임무판 · 인물 초상 미리보기</small></div>
+  </header>
+  <main>
+    <section id="tab-board" class="tab on">
+      <div class="chips" id="factions"></div>
+      <div class="turnbar">
+        <div><b id="turn-n">턴 12</b> <span id="turn-sub"></span></div>
+        <div class="step"><button id="t-prev">◀</button><button id="t-next">▶</button></div>
+      </div>
+      <div id="board"></div>
+      <p class="note">임무판 5칸 · 임무 유효 7턴 · 한 번 뜬 임무는 같은 판에 다시 안 뜸. 위 판은 <b>검산 모의 굴림</b>(`검산-결과.md`)과 같은 규칙·같은 시드로 뽑은 턴별 판이다. 카드를 누르면 상세.</p>
+    </section>
+
+    <section id="tab-detail" class="tab">
+      <button class="back" id="back">← 임무판으로</button>
+      <div id="detail"></div>
+    </section>
+
+    <section id="tab-cast" class="tab">
+      <div class="legend">
+        <span style="--c:#5F84B0"><i></i>벨하르 강철청회</span>
+        <span style="--c:#2F9A8F"><i></i>세르카 청록</span>
+        <span style="--c:#B25E3C"><i></i>타르빅 잿빛홍토</span>
+        <span style="--c:#C29A4A"><i></i>오르넨 황동금</span>
+        <span style="--c:#6FA5C4"><i></i>할라드 서리백청</span>
+      </div>
+      <div id="cast"></div>
+      <p class="note">인물 28명 — 큰 세력 5개 × 4명 + 군소 세력 대표 8명. 전부 새로 그린 오리지널(플랫 단색, 원작 캐릭터·복식·기체 0%). 성계마다 배경·복식 색 계열 하나.</p>
+    </section>
+  </main>
+
+  <nav>
+    <button data-tab="board" class="on">임무판</button>
+    <button data-tab="detail">임무 상세</button>
+    <button data-tab="cast">인물</button>
+  </nav>
+</div>
+
+<script src="missions.js"></script>
+<script src="characters.js"></script>
+<script src="preview-data.js"></script>
+<script>
+(function(){
+  var M = window.STAR_MAP_MISSIONS, C = window.STAR_MAP_CHARACTERS, B = window.STAR_MAP_BOARDS;
+  var BIG = ['오등 연방','철서청','자치 동맹','잿불 전선','은저울 회'];
+  var SYSCOL = {'벨하르':'#5F84B0','세르카':'#2F9A8F','타르빅':'#B25E3C','오르넨':'#C29A4A','할라드':'#6FA5C4'};
+  var byId = {}; M.forEach(function(x){ byId[x.id]=x; });
+  var state = { faction:'자치 동맹', turn:12, tab:'board', current:'M004' };
+
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function won(n){ return n.toLocaleString('ko-KR'); }
+  function findChar(issuer){
+    for (var i=0;i<C.length;i++){ if (issuer.indexOf(C[i]['이름'])===0) return C[i]; }
+    return null;
+  }
+  function splitIssuer(s){
+    var i = String(s).indexOf(' (');
+    if (i < 0) return [String(s), ''];
+    return [String(s).slice(0,i), String(s).slice(i+2).replace(/\)$/,'')];
+  }
+  function avatar(issuer, faction){
+    var ch = findChar(issuer);
+    if (ch) return '<img class="issimg" src="portraits/'+ch['번호']+'.jpg" alt="'+esc(ch['이름'])+'">';
+    var nm = splitIssuer(issuer)[0];
+    return '<div class="ph">'+esc((nm||faction||'?').slice(0,1))+'</div>';
+  }
+
+  // 임무판
+  function renderFactions(){
+    document.getElementById('factions').innerHTML = BIG.map(function(f){
+      return '<button class="chip'+(f===state.faction?' on':'')+'" data-f="'+esc(f)+'">'+esc(f)+'</button>';
+    }).join('');
+  }
+  function boardIds(){
+    var b = B[state.faction]; if(!b) return [];
+    var t = b.turns.filter(function(x){return x.turn===state.turn;})[0];
+    return t ? t.ids : [];
+  }
+  function renderBoard(){
+    var ids = boardIds();
+    var sub = ' · ' + state.faction;
+    var b = B[state.faction];
+    if (b && b.opens){ var op = Object.keys(b.opens).filter(function(k){return b.opens[k]<=state.turn;}); sub += ' · 개방 성계 ' + op.length + '/5'; }
+    document.getElementById('turn-n').textContent = '턴 ' + state.turn;
+    document.getElementById('turn-sub').textContent = sub;
+    if (!ids.length){ document.getElementById('board').innerHTML = '<div class="empty">이 턴의 판이 없다.</div>'; return; }
+    document.getElementById('board').innerHTML = ids.map(function(id){
+      var x = byId[id]; if(!x) return '';
+      var c = SYSCOL[x['발생 조건']['성계']];
+      var ch = findChar(x['의뢰인']);
+      var sp = splitIssuer(x['의뢰인']);
+      var iss = ch ? '<b>'+esc(ch['이름'])+'</b><span>'+esc(ch['세력'])+' · '+esc(ch['직함'])+'</span>'
+                   : '<b>'+esc(sp[0])+'</b><span>'+esc(sp[1]||x['의뢰 세력'])+' · '+esc(x['의뢰 세력'])+'</span>';
+      var rw = '<span class="rw">표 '+won(x['보상']['자금'])+'</span><span class="rw">연료 '+x['보상']['연료']+'</span><span class="rw">신뢰 '+x['보상']['신뢰']+'</span>'
+             + (x['보상']['제독 영입'] ? '<span class="rw rec">제독 '+esc(x['보상']['제독 영입'])+'</span>' : '');
+      var dev = x['긴장 장치']!=='없음' ? '<div class="dev">긴장 장치 · '+esc(x['긴장 장치'])+'</div>' : '';
+      return '<article class="mcard" data-id="'+id+'" style="--c:'+c+'">'
+        + '<div class="mrow"><span class="tchip">'+esc(x['종류'])+'</span><span class="tchip sys">'+esc(x['발생 조건']['성계'])+'</span>'
+        + '<span class="diff">난이도 '+x['난이도']+'</span></div>'
+        + '<h3>'+esc(x['제목'])+'</h3>'
+        + '<div class="iss">'+avatar(x['의뢰인'], x['의뢰 세력'])+'<div>'+iss+'</div></div>'
+        + '<p class="oneline">'+esc(x['한 줄 설명'])+'</p>'
+        + '<div class="rew">'+rw+'</div>'+dev
+        + '</article>';
+    }).join('');
+  }
+
+  // 임무 상세
+  function effectNums(res){
+    var p = [];
+    ['자금','연료','신뢰'].forEach(function(k){
+      if (typeof res[k] === 'number' && res[k] !== 0) p.push('<span class="rw">'+({자금:'표',연료:'연료',신뢰:'신뢰'}[k])+' '+(res[k]>0?'+':'')+won(res[k])+'</span>');
+    });
+    if (res['제독 영입']) p.push('<span class="rw rec">제독 영입 · '+esc(res['제독 영입'])+'</span>');
+    return p.join('');
+  }
+  function renderDetail(){
+    var x = byId[state.current]; if(!x){ document.getElementById('detail').innerHTML='<div class="empty">임무를 고르세요.</div>'; return; }
+    var c = SYSCOL[x['발생 조건']['성계']];
+    var ch = findChar(x['의뢰인']);
+    var sp = splitIssuer(x['의뢰인']);
+    var iss = ch ? '<b>'+esc(ch['이름'])+'</b><span>'+esc(ch['직함'])+' · '+esc(ch['세력'])+'</span><span>'+esc(ch['한줄'])+'</span>'
+                 : '<b>'+esc(sp[0])+'</b><span>'+esc(sp[1]||x['의뢰 세력'])+'</span><span>'+esc(x['의뢰 세력'])+' · 의뢰인</span>';
+    var cond = x['발생 조건'];
+    var turns = cond['턴'][1]===null ? cond['턴'][0]+'턴~' : cond['턴'][0]+'~'+cond['턴'][1]+'턴';
+    var choices = x['선택지'].map(function(o,i){
+      var pr = (typeof o['성공 확률']==='number') ? '<span class="p">성공 '+Math.round(o['성공 확률']*100)+'%</span>' : '';
+      var r = o['결과'];
+      return '<div class="opt"><div class="q"><span class="t">'+(i+1)+'. '+esc(o['문구'])+'</span>'+pr+'</div>'
+        + '<div class="rn">'+effectNums(r)+'</div>'
+        + '<div class="res">'+esc(r['설명'])+'</div></div>';
+    }).join('');
+    var html = ''
+      + '<div class="mrow"><span class="tchip">'+esc(x['종류'])+'</span><span class="tchip sys" style="--c:'+c+'">'+esc(cond['성계'])+'</span><span class="diff">난이도 '+x['난이도']+'</span></div>'
+      + '<div class="dtitle">'+esc(x['제목'])+'</div>'
+      + '<div class="dhead"><div class="issuer">'+avatar(x['의뢰인'], x['의뢰 세력'])+'<div>'+iss+'</div></div></div>'
+      + '<div class="sec"><h4>목표</h4><p>'+esc(x['목표'])+'</p></div>'
+      + '<div class="sec"><h4>보상</h4><div class="rew">'
+        + '<span class="rw">표 '+won(x['보상']['자금'])+'</span><span class="rw">연료 '+x['보상']['연료']+'</span><span class="rw">신뢰 '+x['보상']['신뢰']+'</span>'
+        + (x['보상']['제독 영입']?'<span class="rw rec">제독 영입 · '+esc(x['보상']['제독 영입'])+'</span>':'') + '</div></div>'
+      + '<div class="sec"><h4>실패 시 대가</h4><p class="fail">'+esc(x['실패 시 대가']['설명'])+' <span style="color:#93A6BC">(신뢰 '+x['실패 시 대가']['신뢰']+')</span></p></div>'
+      + '<div class="sec"><h4>선택지</h4>'+choices+'</div>'
+      + '<p class="foot">발생 조건: '+turns+' · '+esc(cond['성계'])+' · '+esc(cond['세력'].join(' / '))
+      + (x['긴장 장치']!=='없음' ? ' · <b style="color:#FFD79A">긴장 장치 '+esc(x['긴장 장치'])+'</b>' : '')
+      + '<br>근거: '+esc(x['근거'])+'<br>※ 근거의 원작 시스템은 확인 사실, 임무 카드 형식·수치·턴 구간은 우리 설계(제안)다.</p>';
+    document.getElementById('detail').innerHTML = html;
+  }
+
+  // 인물
+  function renderCast(){
+    var groups = BIG.map(function(g){ return {name:g, list:C.filter(function(c){return c['세력']===g;})}; });
+    var minors = C.filter(function(c){ return BIG.indexOf(c['세력'])<0; });
+    if (minors.length) groups.push({name:'군소 세력 대표', list:minors});
+    document.getElementById('cast').innerHTML = groups.map(function(g){
+      var list = g.list;
+      var syscol = SYSCOL[list[0]['성계']];
+      var sub = (g.name==='군소 세력 대표') ? '8개 세력 · 세력마다 성계 색' : (list[0]['성계'] + ' · ' + list.length + '명');
+      return '<div class="castgroup"><h3 style="--c:'+syscol+'"><i></i>'+esc(g.name)+' <span>'+esc(sub)+'</span></h3><div class="grid">'
+        + list.map(function(ch){
+            return '<div class="ccard"><img src="portraits/'+ch['번호']+'.jpg" alt="'+esc(ch['이름'])+'">'
+              + '<div class="cb"><b>'+esc(ch['이름'])+'</b><span>'+esc(ch['직함'])+'</span><em>'+esc(ch['원형'])+'</em></div></div>';
+          }).join('')
+        + '</div></div>';
+    }).join('');
+  }
+
+  function show(tab){
+    state.tab = tab;
+    document.querySelectorAll('.tab').forEach(function(s){ s.classList.remove('on'); });
+    document.getElementById('tab-'+tab).classList.add('on');
+    document.querySelectorAll('nav button').forEach(function(b){ b.classList.toggle('on', b.dataset.tab===tab); });
+    window.scrollTo(0,0);
+    if (tab==='board') renderBoard();
+    if (tab==='detail') renderDetail();
+    if (tab==='cast') renderCast();
+  }
+
+  document.getElementById('factions').addEventListener('click', function(e){
+    var b = e.target.closest('.chip'); if(!b) return;
+    state.faction = b.dataset.f; renderFactions(); renderBoard();
+  });
+  document.getElementById('t-prev').onclick = function(){ state.turn = Math.max(1, state.turn-1); renderBoard(); };
+  document.getElementById('t-next').onclick = function(){ state.turn = Math.min(30, state.turn+1); renderBoard(); };
+  document.getElementById('board').addEventListener('click', function(e){
+    var card = e.target.closest('.mcard'); if(!card) return;
+    state.current = card.dataset.id; show('detail');
+  });
+  document.getElementById('back').onclick = function(){ show('board'); };
+  document.querySelectorAll('nav button').forEach(function(b){ b.onclick = function(){ show(b.dataset.tab); }; });
+
+  renderFactions(); renderBoard(); renderDetail(); renderCast();
+
+  // 스크린숏 용 핸들 (헤드리스 스크립트에서 호출)
+  window.__SM = {
+    goto: function(faction, turn, tab){ if(faction) state.faction=faction; if(turn) state.turn=turn; renderFactions(); show(tab||'board'); },
+    open: function(id){ state.current=id; show('detail'); },
+    state: state
+  };
+})();
+</script>
+</body>
+</html>
