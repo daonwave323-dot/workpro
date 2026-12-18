@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>우주 시험 — 3D 비행</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#02030a">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#02030a;overflow:hidden;overscroll-behavior:none}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Pretendard","Noto Sans KR","Malgun Gothic","Segoe UI",Roboto,sans-serif;
+    color:#E9EEF5;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;font-variant-numeric:tabular-nums}
+  #fps{position:absolute;left:12px;top:12px;font-size:10px;letter-spacing:.05em;color:rgba(233,238,245,.72);
+    border:1px solid rgba(233,238,245,.16);padding:3px 7px;display:flex;gap:5px;align-items:baseline;
+    background:rgba(4,8,18,.30);border-radius:2px}
+  #fps b{font-weight:500;color:rgba(233,238,245,.95);min-width:20px;text-align:right}
+  #fps i{font-style:normal;color:#E8A33D;opacity:.95;margin-left:2px}
+  #info{position:absolute;left:12px;bottom:16px;padding-top:8px;border-top:1px solid rgba(233,238,245,.30);min-width:158px}
+  #info:before{content:"";position:absolute;left:0;top:-1px;width:26px;height:1px;background:#E8A33D}
+  #info .row{display:flex;align-items:baseline;gap:7px;font-size:11px;line-height:1.6;letter-spacing:.02em}
+  #info .k{color:rgba(233,238,245,.52);width:54px;font-size:10.5px;white-space:nowrap}
+  #info .v{color:#E9EEF5;font-size:13px;font-weight:500;min-width:46px;text-align:right}
+  #info .u{color:rgba(233,238,245,.42);font-size:9.5px}
+  #info .tgt .v{color:#E8A33D}
+  #thrust{position:absolute;right:16px;bottom:22px;width:62px;height:62px;border-radius:50%;
+    border:1px solid rgba(233,238,245,.42);display:flex;align-items:center;justify-content:center;
+    pointer-events:auto;touch-action:none;background:rgba(6,10,20,.30);
+    font-size:10.5px;letter-spacing:.18em;color:rgba(233,238,245,.82);text-indent:.18em;
+    transition:background .12s,border-color .12s,color .12s}
+  #thrust.on{border-color:#E8A33D;background:rgba(232,163,61,.16);color:#E8A33D}
+  #hint{position:absolute;left:0;right:0;bottom:104px;text-align:center;font-size:10.5px;letter-spacing:.03em;
+    color:rgba(233,238,245,.58);transition:opacity 1.2s;text-shadow:0 1px 3px rgba(0,0,0,.7);padding:0 16px}
+  #hint.off{opacity:0}
+  #stick{position:absolute;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;
+    border:1px solid rgba(233,238,245,.20);display:none}
+  #stick i{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;
+    border:1px solid rgba(233,238,245,.55);background:rgba(233,238,245,.08)}
+  #load{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;font-size:11px;
+    letter-spacing:.34em;color:rgba(233,238,245,.48);background:#02030a;transition:opacity .9s}
+  #load.off{opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="fps" class="mono"><b id="fpsv">–</b><span>fps</span><i id="qtag">Q3</i></div>
+  <div id="info" class="mono">
+    <div class="row"><span class="k">속도</span><span class="v" id="spd">0</span><span class="u">km/s</span></div>
+    <div class="row tgt"><span class="k" id="tname">아우렐</span><span class="v" id="tdist">0</span><span class="u">km</span></div>
+  </div>
+  <div id="hint">드래그로 방향 · 두 손가락(또는 버튼)으로 추진</div>
+  <div id="stick"><i></i></div>
+  <div id="thrust"><span>추진</span></div>
+</div>
+<div id="load" class="mono">시스템 준비 중</div>
+<script src="lib/three.min.js"></script>
+<script>
+(function () {
+'use strict';
+const T = THREE;
+const qs = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+const T0 = performance.now();
+const PI = Math.PI, TAU = PI * 2, DEG = PI / 180;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (cur, target, k, dt) => cur + (target - cur) * (1 - Math.exp(-k * dt));
+
+/* =====================================================================
+   GLSL — 노이즈 (심플렉스 3D / fbm)
+   ===================================================================== */
+const NOISE = `
+vec3 mod289(vec3 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 mod289(vec4 x){ return x - floor(x * (1.0 / 289.0)) * 289.0; }
+vec4 permute(vec4 x){ return mod289(((x * 34.0) + 1.0) * x); }
+vec4 taylorInvSqrt(vec4 r){ return 1.79284291400159 - 0.85373472095314 * r; }
+float snoise(vec3 v){
+  const vec2 C = vec2(1.0 / 6.0, 1.0 / 3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+      i.z + vec4(0.0, i1.z, i2.z, 1.0))
+    + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+    + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
+}
+float fbm3(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++) { s += a * snoise(p); p = p * 2.02 + vec3(11.3, 7.1, 3.7); a *= 0.5; } return s / 0.875; }
+float fbm5(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * snoise(p); p = p * 2.02 + vec3(11.3, 7.1, 3.7); a *= 0.5; } return s / 0.96875; }
+`;
+
+/* =====================================================================
+   렌더러 / 카메라
+   ===================================================================== */
+const canvas = $('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+if ('outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace;
+renderer.autoClear = true;
+
+let W = Math.max(1, window.innerWidth), H = Math.max(1, window.innerHeight);
+function baseFovFor(aspect) { return aspect < 0.75 ? 68 : 56; }
+const camera = new T.PerspectiveCamera(baseFovFor(W / H), W / H, 1.0, 60000);
+const scene = new T.Scene();
+scene.background = null;
+
+/* 세계 상수 */
+const SUN_POS = new T.Vector3(0, 0, 0);
+const SUN_R = 380;
+const START_TARGET = 'aurel';
+
+/* 행성 정의 — 궤도 반지름/각도(rad)/자전/기울기/대기 */
+const CFG = [
+  { key: 'aurel',  name: '아우렐', kind: 'ocean', orbit: 2600, angle: 0.00, orbitW: 0.0012, radius: 210,
+    spin: 0.020, tilt: 0.36, atmoScale: 1.045, atmo: { day: [0.20, 0.48, 1.15], set: [1.25, 0.42, 0.12], pow: 2.7, int: 1.55 }, rim: [0.16, 0.36, 0.80] },
+  { key: 'aether', name: '에테르', kind: 'gas', orbit: 6200, angle: 4.276, orbitW: 0.00055, radius: 520,
+    spin: 0.030, tilt: -0.34, atmoScale: 1.022, atmo: { day: [0.95, 0.68, 0.42], set: [1.2, 0.46, 0.20], pow: 3.0, int: 1.25 }, rim: [0.50, 0.34, 0.20],
+    ring: { inner: 700, outer: 1240 } },
+  { key: 'kars',   name: '카르스', kind: 'rock', orbit: 9000, angle: 4.90, orbitW: 0.00040, radius: 330,
+    spin: 0.012, tilt: 0.18, atmoScale: 1.025, atmo: { day: [1.0, 0.52, 0.32], set: [1.2, 0.34, 0.12], pow: 3.2, int: 0.80 }, rim: [0.50, 0.24, 0.14] },
+];
+// 에테르의 작은 위성
+const MOON = { parent: 'aether', radius: 72, dist: 1720, speed: 0.045, tilt: 0.42 };
+
+/* =====================================================================
+   베이크 (정지 셰이더로 텍스처 한 번 굽기 → 매 프레임 부담 감소)
+   ===================================================================== */
+const bakeScene = new T.Scene();
+const bakeCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const bakeQuad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial());
+bakeQuad.frustumCulled = false;
+bakeScene.add(bakeQuad);
+
+function bakeTexture(frag, uniforms, w, h, srgb) {
+  const mat = new T.ShaderMaterial({ uniforms: uniforms, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: frag, depthTest: false, depthWrite: false });
+  bakeQuad.material = mat;
+  const rt = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  if (srgb) rt.texture.colorSpace = T.SRGBColorSpace;
+  rt.texture.wrapS = T.RepeatWrapping;
+  rt.texture.wrapT = T.ClampToEdgeWrapping;
+  const prev = renderer.getRenderTarget();
+  renderer.setRenderTarget(rt);
+  renderer.render(bakeScene, bakeCam);
+  renderer.setRenderTarget(prev);
+  mat.dispose();
+  return rt.texture;
+}
+
+const BAKE_DIR = `
+  float lon = (vUv.x - 0.5) * 6.28318530718;
+  float lat = (vUv.y - 0.5) * 3.14159265359;
+  vec3 d = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
+`;
+
+/* --- 성운 (하늘 전체 equirect) --- */
+const FRAG_NEBULA = NOISE + `
+varying vec2 vUv;
+void main(){
+  ${BAKE_DIR}
+  vec3 col = vec3(0.002, 0.004, 0.011);
+  vec3 w = vec3(fbm3(d * 1.5 + vec3(1.7, 0.0, 4.2)), fbm3(d * 1.5 + vec3(8.3, 2.1, 0.4)), fbm3(d * 1.5 + vec3(3.9, 7.7, 1.1)));
+  vec3 bn = normalize(vec3(0.38, 0.82, -0.42));
+  float bd = dot(d, bn);
+  float band = exp(-pow(bd * 2.6, 2.0));
+  float n1 = fbm5(d * 3.6 + w * 1.05 + 2.0);
+  float n2 = fbm5(d * 7.2 - w * 0.80 + 8.0);
+  float cloud = smoothstep(0.06, 0.70, n1 * 0.62 + n2 * 0.38 + band * 0.22);
+  cloud *= 0.86;
+  vec3 teal = vec3(0.030, 0.175, 0.225);
+  vec3 violet = vec3(0.155, 0.075, 0.245);
+  vec3 amber = vec3(0.33, 0.155, 0.065);
+  vec3 neb = mix(teal, violet, smoothstep(0.30, 0.78, fbm3(d * 1.9 + 7.0) * 0.5 + 0.5));
+  neb = mix(neb, amber, smoothstep(0.55, 0.95, n2 * 0.5 + 0.5) * band);
+  col += neb * cloud * (0.07 + 0.85 * band) * (0.35 + 0.65 * band);
+  col += vec3(0.055, 0.07, 0.11) * band * (0.16 + 0.30 * (fbm3(d * 3.9 + 1.0) * 0.5 + 0.5));
+  col *= 1.0 - 0.55 * smoothstep(0.50, 0.88, fbm3(d * 4.4 - w + 3.0) * 0.5 + 0.5) * band;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+/* --- 행성 표면 베이크 (KIND define) --- */
+const FRAG_PLANET_BAKE = NOISE + `
+#define KIND 0
+uniform float uSeed;
+varying vec2 vUv;
+void main(){
+  ${BAKE_DIR}
+  vec3 w = vec3(fbm3(d * 1.6 + uSeed), fbm3(d * 1.6 + 5.2 + uSeed), fbm3(d * 1.6 + 9.7 + uSeed));
+  vec3 col = vec3(0.5);
+  float lights = 0.0;
+#if KIND == 0
+  /* 바다 행성 — 대륙·바다·극지 얼음·도시 불빛(알파) */
+  float h = fbm5(d * 2.1 + w * 0.9 + uSeed);
+  float h2 = fbm3(d * 7.0 + w * 1.5);
+  float e = h + 0.22 * h2;
+  float sea = 0.06;
+  float land = smoothstep(sea, sea + 0.035, e);
+  float depth = smoothstep(-0.55, sea, e);
+  vec3 deepSea = vec3(0.02, 0.11, 0.26);
+  vec3 shalSea = vec3(0.05, 0.36, 0.47);
+  vec3 ocean = mix(deepSea, shalSea, depth * depth);
+  float elev = smoothstep(sea, 0.75, e);
+  vec3 lowland = vec3(0.13, 0.34, 0.16);
+  vec3 dry = vec3(0.44, 0.38, 0.19);
+  vec3 rock = vec3(0.40, 0.38, 0.36);
+  vec3 landc = mix(lowland, dry, smoothstep(0.30, 0.72, fbm3(d * 3.3 + 4.0 + w) * 0.5 + 0.5));
+  landc = mix(landc, rock, smoothstep(0.45, 0.9, elev));
+  landc *= 0.82 + 0.36 * (fbm3(d * 14.0) * 0.5 + 0.5);
+  ocean *= 0.85 + 0.30 * (fbm3(d * 9.0 + 2.0) * 0.5 + 0.5);
+  col = mix(ocean, landc, land);
+  float coast = (1.0 - smoothstep(0.0, 0.035, abs(e - sea))) * (1.0 - land);
+  col = mix(col, vec3(0.34, 0.52, 0.58), coast * 0.35);
+  float ice = smoothstep(0.74, 0.86, abs(d.y) + 0.10 * fbm3(d * 6.0));
+  col = mix(col, vec3(0.86, 0.92, 0.97), ice);
+  float pop = smoothstep(sea + 0.02, sea + 0.10, e) * (1.0 - smoothstep(0.30, 0.52, e));
+  float cl1 = smoothstep(0.66, 0.88, fbm3(d * 30.0 + 3.0) * 0.5 + 0.5);
+  float cl2 = smoothstep(0.50, 0.80, fbm3(d * 8.0 + 5.0) * 0.5 + 0.5);
+  lights = cl1 * cl2 * pop * (1.0 - ice);
+  lights = clamp(lights * 0.95, 0.0, 1.0);
+#elif KIND == 1
+  /* 가스 거성 — 위도 띠 + 소용돌이 + 큰 폭풍 */
+  float turb = fbm5(vec3(d.x * 1.5, d.y * 7.0, d.z * 1.5) + w * 1.25);
+  float yy = d.y + 0.05 * turb;
+  float band = sin(yy * 21.0 + 0.9 * sin(yy * 6.5)) * 0.5 + 0.5;
+  float fine = fbm5(vec3(d.x * 3.0, d.y * 42.0, d.z * 3.0) + w * 2.0) * 0.5 + 0.5;
+  float t = clamp(band * 0.70 + fine * 0.30, 0.0, 1.0);
+  vec3 c0 = vec3(0.42, 0.20, 0.11);
+  vec3 c1 = vec3(0.70, 0.44, 0.25);
+  vec3 c2 = vec3(0.86, 0.73, 0.54);
+  vec3 c3 = vec3(0.94, 0.88, 0.76);
+  col = mix(c0, c1, smoothstep(0.0, 0.40, t));
+  col = mix(col, c2, smoothstep(0.36, 0.70, t));
+  col = mix(col, c3, smoothstep(0.70, 0.95, t));
+  col *= 1.0 - 0.30 * smoothstep(0.72, 0.99, abs(d.y));
+  vec3 sc = vec3(cos(-0.30) * cos(0.9), sin(-0.30), cos(-0.30) * sin(0.9));
+  float sd = dot(d, sc);
+  float spot = smoothstep(0.958, 0.996, sd + 0.035 * fbm3(d * 9.0));
+  col = mix(col, vec3(0.72, 0.27, 0.14) * (0.82 + 0.36 * fine), spot);
+  lights = 0.0;
+#elif KIND == 2
+  /* 사막·암석 행성 */
+  float h = fbm5(d * 1.8 + w * 0.85 + uSeed);
+  float ridg = 1.0 - abs(fbm3(d * 4.2 + w + uSeed));
+  float cell = fbm3(d * 11.0 + uSeed) * 0.5 + 0.5;
+  float t = clamp(h * 0.5 + 0.5 + 0.24 * (ridg - 0.5) + 0.14 * (cell - 0.5), 0.0, 1.0);
+  vec3 dark = vec3(0.30, 0.16, 0.12);
+  vec3 mid = vec3(0.64, 0.34, 0.18);
+  vec3 lightc = vec3(0.84, 0.60, 0.38);
+  col = mix(dark, mid, smoothstep(0.12, 0.52, t));
+  col = mix(col, lightc, smoothstep(0.55, 0.90, t));
+  float mar = smoothstep(0.55, 0.80, fbm3(d * 1.2 + 4.0 + uSeed) * 0.5 + 0.5);
+  col = mix(col, vec3(0.26, 0.14, 0.12), mar * 0.55);
+  float ice = smoothstep(0.80, 0.92, abs(d.y) + 0.06 * fbm3(d * 5.0));
+  col = mix(col, vec3(0.85, 0.80, 0.78), ice * 0.8);
+  lights = 0.0;
+#else
+  /* 얼음 위성 — 회청색, 균열 */
+  float h = fbm5(d * 2.6 + w * 0.8 + uSeed);
+  float crack = 1.0 - smoothstep(0.0, 0.06, abs(fbm3(d * 3.4 + 2.0) * 0.6));
+  col = mix(vec3(0.30, 0.34, 0.42), vec3(0.66, 0.70, 0.78), h * 0.5 + 0.5);
+  col = mix(col, vec3(0.20, 0.23, 0.30), crack * 0.7);
+  col *= 0.88 + 0.24 * (fbm3(d * 16.0) * 0.5 + 0.5);
+  lights = 0.0;
+#endif
+  gl_FragColor = vec4(col, lights);
+}`;
+
+/* --- 구름 베이크 (알파) --- */
+const FRAG_CLOUD_BAKE = NOISE + `
+varying vec2 vUv;
+void main(){
+  ${BAKE_DIR}
+  vec3 w = vec3(fbm3(d * 2.2 + 1.3), fbm3(d * 2.2 + 6.1), fbm3(d * 2.2 + 10.7));
+  float c = fbm5(d * 2.9 + w * 1.3 + 4.0);
+  float c2 = fbm3(d * 7.5 + w * 2.0);
+  float c3 = fbm3(d * 18.0 + w * 1.5);
+  float v = c * 0.66 + c2 * 0.26 + c3 * 0.08;
+  float a = smoothstep(0.50, 0.90, v * 0.5 + 0.5);
+  a *= 0.60 + 0.40 * smoothstep(0.35, 0.80, c2 * 0.5 + 0.5);
+  gl_FragColor = vec4(1.0, 1.0, 1.0, clamp(a * 0.92, 0.0, 1.0));
+}`;
+
+/* =====================================================================
+   런타임 셰이더
+   ===================================================================== */
+const UV_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const PLANET_VS = `
+varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+void main(){
+  vUv = uv;
+  vN = normalize(mat3(modelMatrix) * normal);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vW = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const PLANET_FS = `
+uniform sampler2D uMap; uniform vec3 uSunPos; uniform vec3 uRim; uniform float uSpec;
+varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = normalize(uSunPos - vW);
+  float ndl = dot(N, L);
+  vec4 tx = texture2D(uMap, vUv);
+  vec3 albedo = tx.rgb;
+  float lights = tx.a;
+  float wrap = smoothstep(-0.18, 0.60, ndl);
+  float diff = clamp(ndl, 0.0, 1.0);
+  vec3 col = albedo * (vec3(0.016, 0.020, 0.034) + 1.32 * wrap * (0.45 + 0.55 * diff));
+  float term = smoothstep(-0.22, 0.02, ndl) * (1.0 - smoothstep(0.02, 0.32, ndl));
+  col += albedo * vec3(1.0, 0.36, 0.12) * term * 0.55;
+  float ocean = smoothstep(0.02, 0.14, albedo.b - albedo.r) * uSpec;
+  vec3 H = normalize(L + V);
+  float spec = pow(max(dot(N, H), 0.0), 48.0);
+  col += vec3(1.0, 0.92, 0.80) * spec * ocean * 0.62 * smoothstep(0.0, 0.20, ndl);
+  float night = 1.0 - smoothstep(-0.14, 0.02, ndl);
+  col += vec3(1.0, 0.62, 0.28) * lights * night * 0.85;
+  float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  col += uRim * fres * smoothstep(-0.25, 0.45, ndl) * 0.80;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const CLOUD_FS = `
+uniform sampler2D uMap; uniform vec3 uSunPos; uniform float uOpacity;
+varying vec2 vUv; varying vec3 vN; varying vec3 vW;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = normalize(uSunPos - vW);
+  vec4 tx = texture2D(uMap, vUv);
+  float ndl = dot(N, L);
+  float light = smoothstep(-0.15, 0.45, ndl) * (0.80 + 0.20 * clamp(ndl, 0.0, 1.0)) + 0.025;
+  float limb = smoothstep(0.0, 0.30, dot(N, V));
+  vec3 col = vec3(1.0, 0.985, 0.965) * light * 1.5;
+  float a = tx.a * uOpacity * (0.12 + 0.88 * smoothstep(-0.12, 0.30, ndl)) * limb;
+  gl_FragColor = vec4(col, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const ATMO_FS = `
+uniform vec3 uSunPos; uniform vec3 uDay; uniform vec3 uSet; uniform float uPow; uniform float uInt;
+varying vec3 vN; varying vec3 vW;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 L = normalize(uSunPos - vW);
+  float rim = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), uPow);
+  float sd = dot(N, L);
+  float day = smoothstep(-0.30, 0.35, sd);
+  vec3 col = mix(uSet, uDay, smoothstep(-0.08, 0.42, sd));
+  vec3 viewN = normalize(vW - cameraPosition);
+  float mie = pow(clamp(dot(viewN, L) * 0.5 + 0.5, 0.0, 1.0), 4.0);
+  float a = rim * day * uInt * (0.55 + 0.9 * mie);
+  gl_FragColor = vec4(col * a, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const SUN_FS = NOISE + `
+uniform float uTime; varying vec3 vN; varying vec3 vW; varying vec3 vObj;
+void main(){
+  vec3 N = normalize(vN);
+  vec3 V = normalize(cameraPosition - vW);
+  vec3 P = normalize(vObj);
+  float mu = max(dot(N, V), 0.0);
+  float g1 = fbm3(P * 7.0 + vec3(0.0, uTime * 0.035, 0.0));
+  float g2 = fbm3(P * 19.0 + vec3(uTime * 0.11, 0.0, uTime * 0.07));
+  float gran = 0.62 + 0.30 * g1 + 0.14 * g2;
+  float limb = pow(mu + 0.06, 0.42);
+  float t = limb * gran;
+  vec3 cool = vec3(1.0, 0.20, 0.02) * 1.2;
+  vec3 mid = vec3(1.0, 0.46, 0.10) * 2.3;
+  vec3 hot = vec3(1.0, 0.80, 0.50) * 3.6;
+  vec3 col = mix(cool, mid, smoothstep(0.12, 0.58, t));
+  col = mix(col, hot, smoothstep(0.55, 1.20, t));
+  // 필라멘트 대류 무늬
+  float fil = fbm3(P * 34.0 + vec3(uTime * 0.09, 0.0, uTime * 0.05));
+  col *= 0.82 + 0.36 * (fil * 0.5 + 0.5);
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const SUN_VS = `
+varying vec3 vN; varying vec3 vW; varying vec3 vObj;
+void main(){
+  vObj = position;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vW = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const GLOW_FS = `
+uniform float uTime; uniform vec3 uCol; uniform float uPow; uniform float uInt; uniform float uRays;
+varying vec2 vUv;
+void main(){
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  float g = pow(clamp(1.0 - r, 0.0, 1.0), uPow);
+  g += 0.25 * pow(clamp(1.0 - r, 0.0, 1.0), uPow * 9.0);
+  float ang = atan(p.y, p.x);
+  float rays = 1.0 + uRays * 0.35 * (sin(ang * 13.0 + uTime * 0.25) * 0.5 + 0.5) * (sin(ang * 5.0 - uTime * 0.17) * 0.5 + 0.5);
+  vec3 col = uCol * g * uInt * rays;
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const RING_VS = `
+varying vec3 vW; varying float vR;
+void main(){
+  vR = length(position.xy);
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vW = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+const RING_FS = NOISE + `
+uniform vec3 uSunPos; uniform vec3 uPlanet; uniform float uPlanetR; uniform float uInner; uniform float uOuter;
+varying vec3 vW; varying float vR;
+void main(){
+  float r = clamp((vR - uInner) / (uOuter - uInner), 0.0, 1.0);
+  float band = 0.5 + 0.5 * sin(r * 78.0 + 2.2 * snoise(vec3(r * 9.0, 3.7, 1.1)));
+  float band2 = 0.5 + 0.5 * snoise(vec3(r * 46.0, 7.3, 2.4));
+  float band3 = 0.5 + 0.5 * snoise(vec3(r * 140.0, 1.9, 8.2));
+  float dens = smoothstep(0.0, 0.06, r) * (1.0 - smoothstep(0.93, 1.0, r));
+  dens *= 1.0 - 0.92 * exp(-pow((r - 0.60) / 0.030, 2.0));
+  dens *= 1.0 - 0.55 * exp(-pow((r - 0.86) / 0.012, 2.0));
+  dens *= 0.25 + 0.75 * smoothstep(0.15, 0.85, band * 0.62 + band2 * 0.30 + band3 * 0.08);
+  vec3 c1 = vec3(0.50, 0.40, 0.31);
+  vec3 c2 = vec3(0.86, 0.78, 0.64);
+  vec3 c3 = vec3(0.96, 0.90, 0.80);
+  vec3 col = mix(c1, c2, smoothstep(0.2, 0.75, band2 * 0.5 + band * 0.5));
+  col = mix(col, c3, smoothstep(0.75, 1.0, band2));
+  vec3 toSun = normalize(uSunPos - vW);
+  vec3 rel = vW - uPlanet;
+  float along = dot(rel, toSun);
+  float perp = length(rel - toSun * along);
+  float shadow = 1.0;
+  if (along < 0.0) shadow = smoothstep(uPlanetR * 0.97, uPlanetR * 1.05, perp);
+  float lit = mix(0.08, 1.0, shadow);
+  float a = dens * (0.40 + 0.60 * shadow) * 0.95;
+  gl_FragColor = vec4(col * lit * 0.95, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const STAR_VS = `
+attribute float aSize; attribute vec3 aCol; attribute float aPhase;
+uniform float uTime; uniform float uPR;
+varying vec3 vCol;
+void main(){
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float tw = 0.72 + 0.28 * sin(uTime * 1.3 + aPhase * 23.0);
+  gl_PointSize = aSize * uPR;
+  vCol = aCol * tw;
+}`;
+const STAR_FS = `
+uniform float uInt; varying vec3 vCol;
+void main(){
+  vec2 q = gl_PointCoord - 0.5;
+  float d = length(q) * 2.0;
+  float a = smoothstep(1.0, 0.0, d);
+  a = a * a;
+  gl_FragColor = vec4(vCol * uInt, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const DUST_VS = `
+attribute float aSeed;
+uniform vec3 uShip; uniform float uBox; uniform float uPR;
+varying float vA;
+void main(){
+  vec3 rel = mod(position - uShip + uBox * 0.5, uBox) - uBox * 0.5;
+  vec4 mv = modelViewMatrix * vec4(uShip + rel, 1.0);
+  float dist = length(mv.xyz);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uPR * clamp(30.0 / max(dist, 1.5), 0.5, 2.6) * (0.6 + 0.8 * aSeed);
+  vA = smoothstep(uBox * 0.5, uBox * 0.14, dist) * (0.30 + 0.70 * aSeed);
+}`;
+const DUST_FS = `
+uniform float uInt; varying float vA;
+void main(){
+  vec2 q = gl_PointCoord - 0.5;
+  float d = length(q) * 2.0;
+  float a = smoothstep(1.0, 0.2, d) * vA;
+  gl_FragColor = vec4(vec3(0.75, 0.85, 1.0) * uInt, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const FLAME_VS = `
+varying float vAlong;
+void main(){ vAlong = position.z; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const FLAME_FS = `
+uniform vec3 uCol; uniform float uTime; uniform float uPow; varying float vAlong;
+void main(){
+  float a = pow(clamp(1.0 - vAlong, 0.0, 1.0), uPow) * (0.86 + 0.14 * sin(uTime * 46.0 + vAlong * 9.0));
+  vec3 c = mix(uCol, vec3(1.0, 0.90, 0.72), pow(clamp(1.0 - vAlong, 0.0, 1.0), 5.0) * 0.75);
+  gl_FragColor = vec4(c * a * 1.15, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+/* =====================================================================
+   빌드: 하늘 · 별 · 해
+   ===================================================================== */
+const bakeScale = clamp(parseFloat(qs.get('bake') || '1'), 0.25, 1);
+const TEX = {};
+
+function buildSky() {
+  TEX.nebula = bakeTexture(FRAG_NEBULA, {}, Math.round(1024 * bakeScale), Math.round(512 * bakeScale), true);
+  const skyMat = new T.MeshBasicMaterial({ map: TEX.nebula, side: T.BackSide, depthWrite: false, fog: false });
+  skyMat.toneMapped = false;
+  const sky = new T.Mesh(new T.SphereGeometry(16000, 48, 32), skyMat);
+  sky.renderOrder = -10;
+  sky.frustumCulled = false;
+  scene.add(sky);
+  return sky;
+}
+
+let starGeo, starMat, starPoints;
+const STAR_MAX = 3200;
+function buildStars() {
+  const pos = new Float32Array(STAR_MAX * 3), col = new Float32Array(STAR_MAX * 3), size = new Float32Array(STAR_MAX), phase = new Float32Array(STAR_MAX);
+  const bn = new T.Vector3(0.38, 0.82, -0.42).normalize();
+  const v = new T.Vector3();
+  let made = 0, s = 987654321;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  while (made < STAR_MAX) {
+    const u = r() * 2 - 1, ph = r() * TAU, rr = Math.sqrt(1 - u * u);
+    v.set(rr * Math.cos(ph), u, rr * Math.sin(ph));
+    const bd = v.dot(bn);
+    const band = Math.exp(-Math.pow(bd * 2.3, 2));
+    if (r() > 0.30 + 0.70 * band) continue;
+    pos[made * 3] = v.x * 14000; pos[made * 3 + 1] = v.y * 14000; pos[made * 3 + 2] = v.z * 14000;
+    const mag = Math.pow(r(), 5.0);
+    size[made] = 0.9 + mag * 3.0 + (r() < 0.02 ? 1.5 : 0);
+    const ct = r();
+    let cr, cg, cb;
+    if (ct < 0.14) { cr = 1.0; cg = 0.80; cb = 0.58; }
+    else if (ct < 0.36) { cr = 0.72; cg = 0.82; cb = 1.0; }
+    else { cr = 0.94; cg = 0.95; cb = 1.0; }
+    const br = 0.55 + 0.55 * r();
+    col[made * 3] = cr * br; col[made * 3 + 1] = cg * br; col[made * 3 + 2] = cb * br;
+    phase[made] = r();
+    made++;
+  }
+  starGeo = new T.BufferGeometry();
+  starGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  starGeo.setAttribute('aCol', new T.BufferAttribute(col, 3));
+  starGeo.setAttribute('aSize', new T.BufferAttribute(size, 1));
+  starGeo.setAttribute('aPhase', new T.BufferAttribute(phase, 1));
+  starMat = new T.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uPR: { value: renderer.getPixelRatio() }, uInt: { value: 2.3 } },
+    vertexShader: STAR_VS, fragmentShader: STAR_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending
+  });
+  starMat.uniforms.uInt.value = 2.3;
+  starPoints = new T.Points(starGeo, starMat);
+  starPoints.frustumCulled = false;
+  starPoints.renderOrder = -5;
+  scene.add(starPoints);
+}
+
+let sunMesh, sunGlowCore, sunGlowWide, sunMat;
+function buildSun() {
+  sunMat = new T.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: SUN_VS, fragmentShader: SUN_FS });
+  sunMesh = new T.Mesh(new T.SphereGeometry(SUN_R, 48, 32), sunMat);
+  sunMesh.position.copy(SUN_POS);
+  scene.add(sunMesh);
+
+  const mkGlow = (half, colLinear, pow, inten, rays) => {
+    const m = new T.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uCol: { value: new T.Vector3(colLinear[0], colLinear[1], colLinear[2]) }, uPow: { value: pow }, uInt: { value: inten }, uRays: { value: rays } },
+      vertexShader: UV_VS, fragmentShader: GLOW_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending
+    });
+    const mesh = new T.Mesh(new T.PlaneGeometry(half * 2, half * 2), m);
+    mesh.position.copy(SUN_POS);
+    mesh.renderOrder = 4;
+    scene.add(mesh);
+    return mesh;
+  };
+  sunGlowCore = mkGlow(SUN_R * 2.3, [1.0, 0.52, 0.20], 2.2, 1.25, 1.0);
+  sunGlowWide = mkGlow(SUN_R * 6.5, [1.0, 0.40, 0.15], 2.6, 0.34, 0.0);
+}
+
+/* =====================================================================
+   빌드: 행성 (궤도 body · 기울기 tilt · 표면 · 구름 · 대기 · 고리)
+   ===================================================================== */
+const planets = [];
+const Y_AXIS = new T.Vector3(0, 1, 0);
+let moon = null;
+
+function buildPlanets() {
+  const kinds = { ocean: 0, gas: 1, rock: 2 };
+  const seeds = { ocean: 1.7, gas: 2.3, rock: 3.1 };
+  for (let i = 0; i < CFG.length; i++) {
+    const c = CFG[i];
+    const tw = Math.round(1024 * bakeScale), th = Math.round(512 * bakeScale);
+    const tex = bakeTexture(FRAG_PLANET_BAKE.replace('#define KIND 0', '#define KIND ' + kinds[c.kind]), { uSeed: { value: seeds[c.kind] + i * 0.73 } }, tw, th, true);
+
+    const body = new T.Object3D();
+    scene.add(body);
+    const tiltG = new T.Object3D();
+    tiltG.rotation.z = c.tilt;
+    body.add(tiltG);
+
+    const seg = c.radius > 400 ? [96, 64] : [80, 52];
+    const surfMat = new T.ShaderMaterial({
+      uniforms: {
+        uMap: { value: tex }, uSunPos: { value: SUN_POS },
+        uRim: { value: new T.Vector3().fromArray(c.rim) }, uSpec: { value: c.kind === 'ocean' ? 1 : 0 }
+      },
+      vertexShader: PLANET_VS, fragmentShader: PLANET_FS
+    });
+    const surf = new T.Mesh(new T.SphereGeometry(c.radius, seg[0], seg[1]), surfMat);
+    tiltG.add(surf);
+
+    let clouds = null;
+    if (c.kind === 'ocean') {
+      TEX.clouds = bakeTexture(FRAG_CLOUD_BAKE, {}, Math.round(768 * bakeScale), Math.round(384 * bakeScale), true);
+      const cm = new T.ShaderMaterial({
+        uniforms: { uMap: { value: TEX.clouds }, uSunPos: { value: SUN_POS }, uOpacity: { value: 0.92 } },
+        vertexShader: PLANET_VS, fragmentShader: CLOUD_FS, transparent: true, depthWrite: false
+      });
+      clouds = new T.Mesh(new T.SphereGeometry(c.radius * 1.012, seg[0], seg[1]), cm);
+      clouds.renderOrder = 1;
+      tiltG.add(clouds);
+    }
+
+    const atmoMat = new T.ShaderMaterial({
+      uniforms: {
+        uSunPos: { value: SUN_POS }, uDay: { value: new T.Vector3().fromArray(c.atmo.day) }, uSet: { value: new T.Vector3().fromArray(c.atmo.set) },
+        uPow: { value: c.atmo.pow }, uInt: { value: c.atmo.int }
+      },
+      vertexShader: PLANET_VS, fragmentShader: ATMO_FS, side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending
+    });
+    const atmo = new T.Mesh(new T.SphereGeometry(c.radius * c.atmoScale, 64, 40), atmoMat);
+    atmo.renderOrder = 3;
+    tiltG.add(atmo);
+
+    let ring = null;
+    if (c.ring) {
+      const rg = new T.RingGeometry(c.ring.inner, c.ring.outer, 220, 1);
+      const rm = new T.ShaderMaterial({
+        uniforms: {
+          uSunPos: { value: SUN_POS }, uPlanet: { value: new T.Vector3() }, uPlanetR: { value: c.radius },
+          uInner: { value: c.ring.inner }, uOuter: { value: c.ring.outer }
+        },
+        vertexShader: RING_VS, fragmentShader: RING_FS, transparent: true, depthWrite: false, side: T.DoubleSide
+      });
+      ring = new T.Mesh(rg, rm);
+      ring.rotation.x = -PI / 2;
+      ring.renderOrder = 2;
+      tiltG.add(ring);
+    }
+
+    planets.push({ cfg: c, body, tiltG, surf, clouds, atmo, ring, pos: new T.Vector3() });
+  }
+
+  // 위성 (에테르 주위)
+  const p = planets.find(x => x.cfg.key === MOON.parent);
+  const mTex = bakeTexture(FRAG_PLANET_BAKE.replace('#define KIND 0', '#define KIND 3'), { uSeed: { value: 6.4 } }, Math.round(512 * bakeScale), Math.round(256 * bakeScale), true);
+  const mMat = new T.ShaderMaterial({
+    uniforms: { uMap: { value: mTex }, uSunPos: { value: SUN_POS }, uRim: { value: new T.Vector3(0.15, 0.2, 0.3) }, uSpec: { value: 0 } },
+    vertexShader: PLANET_VS, fragmentShader: PLANET_FS
+  });
+  const moonPivot = new T.Object3D();
+  moonPivot.rotation.z = MOON.tilt;
+  p.body.add(moonPivot);
+  const moonMesh = new T.Mesh(new T.SphereGeometry(MOON.radius, 48, 32), mMat);
+  moonPivot.add(moonMesh);
+  moon = { pivot: moonPivot, mesh: moonMesh };
+}
+
+function updatePlanets(t) {
+  for (let i = 0; i < planets.length; i++) {
+    const p = planets[i], c = p.cfg;
+    const a = c.angle + c.orbitW * t;
+    p.pos.set(Math.cos(a) * c.orbit, 0, Math.sin(a) * c.orbit);
+    p.body.position.copy(p.pos);
+    p.surf.rotation.y = c.spin * t;
+    if (p.clouds) p.clouds.rotation.y = c.spin * t * 0.92 + 1.4;
+    if (p.ring) p.ring.material.uniforms.uPlanet.value.copy(p.body.position);
+  }
+  if (moon) {
+    const ma = MOON.speed * t;
+    moon.mesh.position.set(Math.cos(ma) * MOON.dist, 0, Math.sin(ma) * MOON.dist);
+    moon.mesh.rotation.y = ma;
+  }
+}
+
+/* =====================================================================
+   빌드: 소행성 띠 (+ 행성 주위 잔해)
+   ===================================================================== */
+const AST_MAX = 620, DEBRIS_MAX = 90;
+let astBelt, astDebris, astMat;
+function rockGeometry() {
+  let g = new T.IcosahedronGeometry(1, 1);
+  if (g.index) g = g.toNonIndexed();
+  const pos = g.attributes.position;
+  const v = new T.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = 1
+      + 0.26 * Math.sin(v.x * 3.1 + 1.2) * Math.sin(v.y * 2.7 + 3.3) * Math.sin(v.z * 3.6 + 0.4)
+      + 0.14 * Math.sin(v.x * 7.3 + 2.0) * Math.sin(v.y * 6.1 + 0.7) * Math.sin(v.z * 5.9 + 4.2);
+    v.multiplyScalar(n);
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+function buildAsteroids() {
+  astMat = new T.MeshLambertMaterial({ color: 0x8f877c });
+  const geo = rockGeometry();
+  astBelt = new T.InstancedMesh(geo, astMat, AST_MAX);
+  astDebris = new T.InstancedMesh(geo, astMat, DEBRIS_MAX);
+  astBelt.frustumCulled = false; astDebris.frustumCulled = false;
+  const d = new T.Object3D();
+  let s = 1337;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+
+  for (let i = 0; i < AST_MAX; i++) {
+    const a = r() * TAU;
+    const rr = 3850 + (r() - 0.5) * 620 + (r() - 0.5) * 120;
+    d.position.set(Math.cos(a) * rr, (r() - 0.5) * 150, Math.sin(a) * rr);
+    d.rotation.set(r() * TAU, r() * TAU, r() * TAU);
+    const sc = 4 + Math.pow(r(), 3.2) * 26;
+    d.scale.set(sc * (0.7 + 0.6 * r()), sc * (0.6 + 0.6 * r()), sc * (0.7 + 0.6 * r()));
+    d.updateMatrix();
+    astBelt.setMatrixAt(i, d.matrix);
+  }
+  astBelt.instanceMatrix.needsUpdate = true;
+  scene.add(astBelt);
+
+  // 아우렐 주위를 도는 잔해 (가까이서 스케일 감각용)
+  const p1 = planets[0];
+  for (let i = 0; i < DEBRIS_MAX; i++) {
+    const a = r() * TAU;
+    const rr = p1.cfg.radius + 260 + r() * 1500;
+    d.position.set(Math.cos(a) * rr, (r() - 0.5) * 380, Math.sin(a) * rr);
+    // 시작 위치 부근은 비워 둔다
+    if (d.position.length() < 0) d.position.x += 0;
+    d.rotation.set(r() * TAU, r() * TAU, r() * TAU);
+    const sc = 0.8 + Math.pow(r(), 2.6) * 5.5;
+    d.scale.set(sc * (0.7 + 0.6 * r()), sc * (0.6 + 0.6 * r()), sc * (0.7 + 0.6 * r()));
+    d.updateMatrix();
+    astDebris.setMatrixAt(i, d.matrix);
+  }
+  astDebris.instanceMatrix.needsUpdate = true;
+  p1.body.add(astDebris);
+}
+
+/* =====================================================================
+   빌드: 함선 (3인칭 추격 카메라)
+   ===================================================================== */
+const ship = { pos: new T.Vector3(), quat: new T.Quaternion(), speed: 0, roll: 0, rollTarget: 0, thrustT: 0, boost: 0 };
+const shipRoot = new T.Object3D();
+const rollNode = new T.Object3D();
+shipRoot.add(rollNode);
+scene.add(shipRoot);
+const flames = [], engineGlows = [];
+let flameMat, glowShipMat;
+
+function buildShip() {
+  const model = new T.Object3D();
+  model.scale.setScalar(0.82);
+  rollNode.add(model);
+
+  const hullMat = new T.MeshPhongMaterial({ color: 0xcdd9e8, specular: 0xd6e6fa, shininess: 60 });
+  const wingMat = hullMat.clone(); wingMat.side = T.DoubleSide;
+  const darkMat = new T.MeshPhongMaterial({ color: 0x3a4658, specular: 0x8aa2c2, shininess: 55 });
+  const accentMat = new T.MeshPhongMaterial({ color: 0xe8a33d, emissive: 0x8a4a08, specular: 0xffe0a0, shininess: 80 });
+  const glassMat = new T.MeshPhongMaterial({ color: 0x0a1a2a, specular: 0xffffff, shininess: 240, emissive: 0x08222e });
+
+  // 동체 (회전체 → 납작하게)
+  const prof = [[0.50, 0.0], [0.60, 0.45], [0.66, 1.5], [0.62, 3.0], [0.46, 4.6], [0.26, 6.0], [0.10, 7.1], [0.0, 7.45]];
+  const fg = new T.LatheGeometry(prof.map(p => new T.Vector2(p[0], p[1])), 16);
+  fg.rotateX(-PI / 2);            // 높이 → -Z (기수)
+  fg.scale(1.42, 0.82, 1.0);
+  model.add(new T.Mesh(fg, hullMat));
+
+  // 등판 · 꼬리 수직핀
+  const spine = new T.Mesh(new T.BoxGeometry(0.34, 0.30, 2.6), darkMat);
+  spine.position.set(0, 0.42, 0.9); model.add(spine);
+  const tail = new T.Mesh(new T.BoxGeometry(0.07, 0.95, 1.15), hullMat);
+  tail.position.set(0, 0.82, 1.35); tail.rotation.x = -0.22; model.add(tail);
+  const tailTip = new T.Mesh(new T.BoxGeometry(0.09, 0.20, 0.55), accentMat);
+  tailTip.position.set(0, 1.27, 1.50); tailTip.rotation.x = -0.22; model.add(tailTip);
+
+  // 조종석 캐노피
+  const cg = new T.SphereGeometry(0.5, 18, 12);
+  cg.scale(0.80, 0.62, 1.9);
+  const canopy = new T.Mesh(cg, glassMat);
+  canopy.position.set(0, 0.36, -3.0);
+  model.add(canopy);
+
+  // 날개
+  function wingGeo(sx) {
+    // sx=+1 은 점 순서를 뒤집어야 윗면 법선이 +Y (조명을 받음)
+    const base = [[0.35, -2.9], [2.92, -0.95], [2.92, 0.80], [0.35, 1.35]];
+    const pts = sx > 0 ? base.slice().reverse() : base;
+    const sh = new T.Shape();
+    sh.moveTo(pts[0][0] * sx, pts[0][1]);
+    for (let i = 1; i < 4; i++) sh.lineTo(pts[i][0] * sx, pts[i][1]);
+    sh.closePath();
+    const g = new T.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false, curveSegments: 1 });
+    g.translate(0, 0, -0.07);
+    g.rotateX(PI / 2);            // 도형 XY → 세계 XZ
+    return g;
+  }
+  const wR = new T.Mesh(wingGeo(1), wingMat); wR.position.set(0, -0.06, 0); model.add(wR);
+  const wL = new T.Mesh(wingGeo(-1), wingMat); wL.position.set(0, -0.06, 0); model.add(wL);
+
+  // 날개 끝 수직핀 · 액센트
+  for (const sx of [-1, 1]) {
+    const fin = new T.Mesh(new T.BoxGeometry(0.08, 0.66, 1.0), darkMat);
+    fin.position.set(2.90 * sx, 0.26, 0.30); fin.rotation.z = -0.20 * sx;
+    model.add(fin);
+    const stripe = new T.Mesh(new T.BoxGeometry(0.46, 0.06, 1.15), accentMat);
+    stripe.position.set(2.28 * sx, 0.05, 0.12);
+    model.add(stripe);
+  }
+
+  // 엔진 2기 + 노즐 + 화염
+  flameMat = new T.ShaderMaterial({ uniforms: { uCol: { value: new T.Vector3(1.0, 0.45, 0.14) }, uTime: { value: 0 }, uPow: { value: 2.3 } },
+    vertexShader: FLAME_VS, fragmentShader: FLAME_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
+  glowShipMat = new T.ShaderMaterial({ uniforms: { uTime: { value: 0 }, uCol: { value: new T.Vector3(1.0, 0.5, 0.20) }, uPow: { value: 2.4 }, uInt: { value: 1 }, uRays: { value: 0 } },
+    vertexShader: UV_VS, fragmentShader: GLOW_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+
+  for (const sx of [-1, 1]) {
+    const eg = new T.CylinderGeometry(0.30, 0.36, 1.6, 14); eg.rotateX(PI / 2);
+    const eng = new T.Mesh(eg, darkMat); eng.position.set(0.52 * sx, -0.02, 0.72); model.add(eng);
+    const ng = new T.CylinderGeometry(0.38, 0.33, 0.22, 14, 1, true); ng.rotateX(PI / 2);
+    const noz = new T.Mesh(ng, accentMat); noz.position.set(0.52 * sx, -0.02, 1.50); model.add(noz);
+
+    const fgeo = new T.ConeGeometry(0.30, 1.0, 12, 1, true);
+    fgeo.rotateX(PI / 2); fgeo.translate(0, 0, 0.5);  // 밑면 z=0 · 꼬리 z=1
+    const fl = new T.Mesh(fgeo, flameMat);
+    fl.position.set(0.52 * sx, -0.02, 1.60);
+    fl.scale.set(1, 1, 0.001);
+    fl.renderOrder = 5;
+    model.add(fl);
+    flames.push(fl);
+
+    const gg = new T.Mesh(new T.PlaneGeometry(1, 1), glowShipMat);
+    gg.position.set(0.52 * sx * 0.82, -0.016, 1.72 * 0.82);
+    gg.scale.setScalar(0.01);
+    gg.renderOrder = 5;
+    rollNode.add(gg);
+    engineGlows.push(gg);
+  }
+}
+
+/* =====================================================================
+   입력
+   ===================================================================== */
+const input = { stickId: null, origin: null, steerX: 0, steerY: 0, keys: Object.create(null), thrustBtn: false };
+const pointers = new Set();
+let targetSteerX = 0, targetSteerY = 0;
+const stickEl = $('stick'), stickKnob = stickEl.firstElementChild;
+
+function stickRadius() { return Math.max(48, Math.min(W, H) * 0.16); }
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  pointers.add(e.pointerId);
+  if (input.stickId === null) {
+    input.stickId = e.pointerId;
+    input.origin = { x: e.clientX, y: e.clientY };
+    stickEl.style.display = 'block';
+    stickEl.style.left = e.clientX + 'px';
+    stickEl.style.top = e.clientY + 'px';
+    stickKnob.style.transform = 'translate(0px, 0px)';
+  }
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== input.stickId || !input.origin) return;
+  const R = stickRadius();
+  let dx = e.clientX - input.origin.x, dy = e.clientY - input.origin.y;
+  const len = Math.hypot(dx, dy);
+  if (len > R) { dx = dx / len * R; dy = dy / len * R; }
+  targetSteerX = dx / R;
+  targetSteerY = -dy / R;
+  stickKnob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+});
+function releasePointer(e) {
+  pointers.delete(e.pointerId);
+  if (e.pointerId === input.stickId) {
+    input.stickId = null; input.origin = null;
+    targetSteerX = 0; targetSteerY = 0;
+    stickEl.style.display = 'none';
+  }
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+canvas.addEventListener('lostpointercapture', releasePointer);
+
+window.addEventListener('keydown', (e) => {
+  input.keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf(e.code) >= 0) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => { input.keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in input.keys) input.keys[k] = false; input.thrustBtn = false; pointers.clear(); if (input.stickId !== null) { input.stickId = null; input.origin = null; targetSteerX = targetSteerY = 0; stickEl.style.display = 'none'; } });
+
+const thrustEl = $('thrust');
+thrustEl.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); input.thrustBtn = true; thrustEl.classList.add('on'); try { thrustEl.setPointerCapture(e.pointerId); } catch (err) { } });
+const thrustUp = (e) => { input.thrustBtn = false; thrustEl.classList.remove('on'); };
+thrustEl.addEventListener('pointerup', thrustUp);
+thrustEl.addEventListener('pointercancel', thrustUp);
+thrustEl.addEventListener('lostpointercapture', thrustUp);
+
+/* =====================================================================
+   비행
+   ===================================================================== */
+const CRUISE = 210, BOOST = 620;
+const tmpQ = new T.Quaternion(), tmpQ2 = new T.Quaternion(), tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpM = new T.Matrix4();
+const rollQuat = new T.Quaternion();
+const Z_AXIS = new T.Vector3(0, 0, 1);
+const camLocal = new T.Vector3(0, 2.55, 15.4);
+const camPos = new T.Vector3(), camQuat = new T.Quaternion(), camOff = new T.Vector3();
+let fovNow = baseFovFor(W / H), fovBase = fovNow;
+let camSnap = true;
+let hintOffAt = 0;
+
+function lookQuat(from, to, out) {
+  tmpM.lookAt(from, to, Y_AXIS);
+  return out.setFromRotationMatrix(tmpM);
+}
+
+function initShipPose() {
+  const p1 = planets[0];
+  const c = p1.pos;
+  // 해가 왼쪽 옆에서 비스듬히 — 반쯤 그늘진(초승~볼록) 면이 보이게
+  const sunward = tmpV.copy(c).normalize().negate();       // 행성 → 해 방향
+  const dir = tmpV2.copy(sunward).applyAxisAngle(Y_AXIS, 1.12).normalize();  // 해 쪽에서 64° 돌린 지점 → 70%쯤 밝은 면
+  ship.pos.copy(c).addScaledVector(dir, 1040);
+  ship.pos.y += 92;
+  // 행성 중심보다 살짝 아래를 향해 행성이 화면 위쪽에 오게
+  tmpV.copy(c); tmpV.y -= 150;
+  lookQuat(ship.pos, tmpV, ship.quat);
+  ship.speed = 0; ship.roll = 0; ship.rollTarget = 0; ship.thrustT = 0; ship.boost = 0;
+  camSnap = true;
+}
+
+function updateShip(dt, t) {
+  // 키보드 조향 (터치 스틱이 없을 때)
+  let kx = (input.keys.ArrowRight || input.keys.KeyD ? 1 : 0) - (input.keys.ArrowLeft || input.keys.KeyA ? 1 : 0);
+  let ky = (input.keys.ArrowUp || input.keys.KeyW ? 1 : 0) - (input.keys.ArrowDown || input.keys.KeyS ? 1 : 0);
+  let sx = input.stickId !== null ? targetSteerX : kx;
+  let sy = input.stickId !== null ? targetSteerY : ky;
+  if (api.steerOverride) { sx = api.steerOverride.x; sy = api.steerOverride.y; }
+  input.steerX = damp(input.steerX, sx, 14, dt);
+  input.steerY = damp(input.steerY, sy, 14, dt);
+
+  // 회전 (로컬 Y 요 · 로컬 X 피치)
+  const yawRate = 0.95, pitchRate = 0.80;
+  if (Math.abs(input.steerX) > 0.001) {
+    tmpQ.setFromAxisAngle(Y_AXIS, -input.steerX * yawRate * dt);
+    ship.quat.multiply(tmpQ);
+  }
+  if (Math.abs(input.steerY) > 0.001) {
+    tmpQ.setFromAxisAngle(new T.Vector3(1, 0, 0), input.steerY * pitchRate * dt);
+    ship.quat.multiply(tmpQ);
+  }
+  ship.quat.normalize();
+
+  // 추진
+  const thrusting = input.thrustBtn || input.keys.Space || input.keys.ShiftLeft || input.keys.ShiftRight || pointers.size >= 2 || api.thrustOverride;
+  if (thrusting) ship.thrustT += dt; else ship.thrustT = 0;
+  ship.boost = damp(ship.boost, clamp((ship.thrustT - 0.85) / 0.6, 0, 1), 5, dt);
+  const targetSpeed = thrusting ? lerp(CRUISE, BOOST, ship.boost) : 0;
+  const tau = targetSpeed > ship.speed ? 0.85 : 0.55;
+  ship.speed = damp(ship.speed, targetSpeed, 1 / tau, dt);
+  if (ship.speed < 0.2) ship.speed = 0;
+
+  // 전진
+  tmpV.set(0, 0, -1).applyQuaternion(ship.quat);
+  ship.pos.addScaledVector(tmpV, ship.speed * dt);
+
+  // 행성/태양 표면 충돌 (뚫고 들어가지 않게)
+  for (let i = 0; i < planets.length; i++) {
+    const p = planets[i];
+    tmpV2.copy(ship.pos).sub(p.pos);
+    const d = tmpV2.length(), min = p.cfg.radius * 1.035;
+    if (d < min) { tmpV2.multiplyScalar(1 / Math.max(d, 1e-3)); ship.pos.copy(p.pos).addScaledVector(tmpV2, min); ship.speed *= 0.15; }
+  }
+  const dsun = ship.pos.length();
+  if (dsun < SUN_R * 1.15) { ship.pos.multiplyScalar(SUN_R * 1.15 / dsun); ship.speed *= 0.1; }
+
+  // 기울임(뱅크)
+  ship.rollTarget = -input.steerX * 0.60;
+  ship.roll = damp(ship.roll, ship.rollTarget, 5.5, dt);
+  rollQuat.setFromAxisAngle(Z_AXIS, ship.roll);
+
+  shipRoot.position.copy(ship.pos);
+  shipRoot.quaternion.copy(ship.quat).multiply(rollQuat);
+
+  // 화염 · 엔진 글로우
+  const thr = clamp(ship.speed / CRUISE, 0, 1.6);
+  const flick = 0.86 + 0.14 * Math.sin(t * 42.0) * Math.sin(t * 17.3);
+  for (let i = 0; i < flames.length; i++) {
+    const len = 0.02 + thr * 1.55 * (1 + ship.boost * 0.6) * flick;
+    flames[i].scale.set(0.80 + thr * 0.20, 0.80 + thr * 0.20, len);
+    flames[i].visible = thr > 0.02;
+  }
+  glowShipMat.uniforms.uInt.value = thr < 0.02 ? 0 : (0.30 + thr * 0.45 + ship.boost * 0.3);
+  for (let i = 0; i < engineGlows.length; i++) engineGlows[i].scale.setScalar(thr < 0.02 ? 0.001 : (0.55 + thr * 0.70 + ship.boost * 0.45));
+  flameMat.uniforms.uTime.value = t;
+
+  // 카메라 (뒤에서 따라옴) — 오프셋만 따로 스무딩해 고속에서도 함선이 가까이 유지되게
+  tmpV.copy(camLocal).applyQuaternion(shipRoot.quaternion);
+  if (camSnap) { camOff.copy(tmpV); camQuat.copy(shipRoot.quaternion); camSnap = false; }
+  else {
+    camOff.lerp(tmpV, 1 - Math.exp(-8.5 * dt));
+    camQuat.slerp(shipRoot.quaternion, 1 - Math.exp(-9.0 * dt));
+  }
+  camPos.copy(ship.pos).add(camOff);
+  camera.position.copy(camPos);
+  camera.quaternion.copy(camQuat);
+  const fovT = fovBase + ship.boost * 6.0 + (ship.speed / CRUISE) * 1.2;
+  fovNow = damp(fovNow, fovT, 4, dt);
+  if (Math.abs(camera.fov - fovNow) > 0.02) { camera.fov = fovNow; camera.updateProjectionMatrix(); }
+}
+
+/* =====================================================================
+   조명
+   ===================================================================== */
+let sunLight, ambLight, hemiLight;
+function buildLights() {
+  sunLight = new T.DirectionalLight(0xfff0dc, 3.4);
+  scene.add(sunLight); scene.add(sunLight.target);
+  ambLight = new T.AmbientLight(0x35507a, 0.85);
+  scene.add(ambLight);
+  // 함선·소행성 가독성용 하늘빛 (행성·해는 커스텀 셰이더라 영향 없음)
+  hemiLight = new T.HemisphereLight(0x9db9ea, 0x1b2233, 1.25);
+  scene.add(hemiLight);
+}
+function updateLights() {
+  tmpV.copy(SUN_POS).sub(ship.pos).normalize();
+  sunLight.position.copy(ship.pos).addScaledVector(tmpV, 1000);
+  sunLight.target.position.copy(ship.pos);
+  sunLight.target.updateMatrixWorld();
+}
+
+/* =====================================================================
+   품질 단계 · 통계
+   ===================================================================== */
+const QUALITY = [
+  { dprCap: 0.70, ast: 150, stars: 1100, dust: 140, cloud: false },
+  { dprCap: 1.00, ast: 260, stars: 1900, dust: 240, cloud: true },
+  { dprCap: 1.50, ast: 420, stars: 2600, dust: 360, cloud: true },
+  { dprCap: 2.00, ast: 620, stars: 3200, dust: 500, cloud: true }
+];
+let quality = 3;
+let qLocked = false;
+const qParam = qs.get('q');
+if (qParam !== null && qParam !== 'auto') {
+  const n = parseFloat(qParam);
+  if (!isNaN(n)) { quality = clamp(Math.round(n), 0, 3); qLocked = true; }
+}
+
+let dustGeo, dustMat, dustPoints;
+const DUST_MAX = 500, DUST_BOX = 260;
+function buildDust() {
+  const pos = new Float32Array(DUST_MAX * 3), seed = new Float32Array(DUST_MAX);
+  let s = 424242;
+  const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < DUST_MAX; i++) {
+    pos[i * 3] = r() * DUST_BOX; pos[i * 3 + 1] = r() * DUST_BOX; pos[i * 3 + 2] = r() * DUST_BOX;
+    seed[i] = r();
+  }
+  dustGeo = new T.BufferGeometry();
+  dustGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  dustGeo.setAttribute('aSeed', new T.BufferAttribute(seed, 1));
+  dustMat = new T.ShaderMaterial({
+    uniforms: { uShip: { value: ship.pos }, uBox: { value: DUST_BOX }, uPR: { value: renderer.getPixelRatio() }, uInt: { value: 0.85 } },
+    vertexShader: DUST_VS, fragmentShader: DUST_FS, transparent: true, depthWrite: false, blending: T.AdditiveBlending
+  });
+  dustPoints = new T.Points(dustGeo, dustMat);
+  dustPoints.frustumCulled = false;
+  dustPoints.renderOrder = 6;
+  scene.add(dustPoints);
+}
+
+function applyQuality(q) {
+  quality = clamp(q, 0, 3);
+  const L = QUALITY[quality];
+  const dpr = Math.min(window.devicePixelRatio || 1, L.dprCap);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(W, H, false);
+  if (astBelt) astBelt.count = L.ast;
+  if (astDebris) astDebris.count = Math.max(12, Math.round(L.ast * 0.14));
+  if (dustGeo) dustGeo.setDrawRange(0, L.dust);
+  if (starGeo) starGeo.setDrawRange(0, L.stars);
+  for (let i = 0; i < planets.length; i++) if (planets[i].clouds) planets[i].clouds.visible = L.cloud;
+  if (starMat) starMat.uniforms.uPR.value = dpr;
+  if (dustMat) dustMat.uniforms.uPR.value = dpr;
+  $('qtag').textContent = 'Q' + quality;
+}
+
+let emaFps = 60;
+const stats = { n: 0, sum: 0, min: Infinity, max: 0, t0: 0 };
+let frames = 0, lastT = performance.now(), startT = lastT;
+let qWinT0 = 0, qWinN = 0, qSkipUntil = 0, readyT = 0;
+let ready = false, loadMs = 0;
+let hudTick = 0;
+
+function resetStats() {
+  stats.n = 0; stats.sum = 0; stats.min = Infinity; stats.max = 0; stats.t0 = performance.now();
+}
+
+function resize() {
+  W = Math.max(1, window.innerWidth); H = Math.max(1, window.innerHeight);
+  fovBase = baseFovFor(W / H);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  renderer.setSize(W, H, false);
+}
+window.addEventListener('resize', resize);
+
+/* =====================================================================
+   HUD
+   ===================================================================== */
+const elFps = $('fpsv'), elSpd = $('spd'), elTname = $('tname'), elTdist = $('tdist'), elHint = $('hint');
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+function nearestPlanet() {
+  let best = null, bd = Infinity;
+  for (let i = 0; i < planets.length; i++) {
+    const p = planets[i];
+    const d = ship.pos.distanceTo(p.pos) - p.cfg.radius;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return { p: best, d: bd };
+}
+function updateHud() {
+  const np = nearestPlanet();
+  elTname.textContent = np.p.cfg.name;
+  elTdist.textContent = fmt(Math.max(0, np.d));
+  elSpd.textContent = fmt(ship.speed);
+  elFps.textContent = Math.round(emaFps);
+  if (hintOffAt && performance.now() > hintOffAt) { elHint.classList.add('off'); hintOffAt = 0; }
+}
+
+/* =====================================================================
+   메인 루프
+   ===================================================================== */
+const api = { steerOverride: null, thrustOverride: false };
+
+function frame(nowMs) {
+  requestAnimationFrame(frame);
+  const now = nowMs || performance.now();
+  let dt = (now - lastT) / 1000;
+  lastT = now;
+  if (dt <= 0) dt = 1 / 60;
+  if (dt > 0.1) dt = 0.1;
+  const t = (now - startT) / 1000;
+  const instFps = 1 / dt;
+  emaFps += (instFps - emaFps) * 0.08;
+  stats.n++; stats.sum += instFps; if (instFps < stats.min) stats.min = instFps; if (instFps > stats.max) stats.max = instFps;
+  frames++; window.__frames = frames;
+
+  updatePlanets(t);
+  updateLights();
+  updateShip(dt, t);
+
+  // 전경
+  sunMat.uniforms.uTime.value = t;
+  sunGlowCore.material.uniforms.uTime.value = t;
+  sunGlowWide.material.uniforms.uTime.value = t;
+  sunGlowCore.quaternion.copy(camera.quaternion);
+  sunGlowWide.quaternion.copy(camera.quaternion);
+  sky.position.copy(camera.position);
+  starMat.uniforms.uTime.value = t;
+  astBelt.rotation.y = t * 0.006;
+
+  renderer.render(scene, camera);
+
+  if (!ready) {
+    ready = true; window.__ready = true;
+    loadMs = performance.now() - T0;
+    window.__loadMs = loadMs;
+    readyT = t; qWinT0 = 0; qWinN = 0;
+    $('load').classList.add('off');
+    hintOffAt = performance.now() + 6500;
+  }
+
+  // 자동 품질 낮춤: 1.6초 창 평균이 30fps 미만이면 한 단계 내린다
+  if (!qLocked && !document.hidden && t > readyT + 1.6) {
+    if (now < qSkipUntil) { qWinT0 = 0; qWinN = 0; }
+    else if (qWinT0 === 0) { qWinT0 = now; qWinN = 0; }
+    else {
+      qWinN++;
+      if (now - qWinT0 > 1600) {
+        const fps = qWinN * 1000 / (now - qWinT0);
+        window.__qlog = window.__qlog || [];
+        window.__qlog.push({ t: Math.round(t * 10) / 10, fps: Math.round(fps * 10) / 10, q: quality });
+        if (fps < 30 && quality > 0) { applyQuality(quality - 1); qSkipUntil = now + 450; }
+        qWinT0 = now; qWinN = 0;
+      }
+    }
+  }
+
+  if ((frames % 6) === 0) updateHud();
+}
+
+/* =====================================================================
+   시험용 API
+   ===================================================================== */
+function angSize(key) {
+  const p = planets.find(x => x.cfg.key === key);
+  if (!p) return null;
+  const R = p.cfg.radius;
+  const dist = camera.position.distanceTo(p.pos);
+  const deg = 2 * Math.atan(R / Math.max(dist - R * 0.0, 1)) * 180 / PI; // 근사(중심 기준)
+  // 실제 화면 픽셀: 중심 ± R·right, ± R·up 을 투영
+  const right = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  const up = new T.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+  const a = p.pos.clone().addScaledVector(right, R).project(camera);
+  const b = p.pos.clone().addScaledVector(right, -R).project(camera);
+  const c = p.pos.clone().addScaledVector(up, R).project(camera);
+  const d = p.pos.clone().addScaledVector(up, -R).project(camera);
+  const pxW = Math.abs(a.x - b.x) * 0.5 * W;
+  const pxH = Math.abs(c.y - d.y) * 0.5 * H;
+  return { key: key, dist: Math.round(dist), deg: Math.round(deg * 100) / 100, pxW: Math.round(pxW), pxH: Math.round(pxH) };
+}
+
+window.__space = {
+  stats() {
+    const r = renderer.info.render;
+    return {
+      fps: Math.round(emaFps * 10) / 10,
+      avg: stats.n ? Math.round(stats.sum / stats.n * 10) / 10 : 0,
+      min: stats.n ? Math.round(stats.min * 10) / 10 : 0,
+      max: stats.n ? Math.round(stats.max * 10) / 10 : 0,
+      n: stats.n,
+      quality: quality, dpr: renderer.getPixelRatio(),
+      size: [W, H], buffer: [canvas.width, canvas.height],
+      calls: r.calls, tris: r.triangles, points: r.points,
+      frames: frames, loadMs: Math.round(loadMs), qLocked: qLocked,
+      qlog: window.__qlog || []
+    };
+  },
+  reset() { resetStats(); window.__qlog = []; qWinT0 = performance.now(); qWinN = 0; },
+  setQuality(q, lock) { applyQuality(q); if (lock) qLocked = true; },
+  pose() {
+    const f = new T.Vector3(0, 0, -1).applyQuaternion(ship.quat);
+    return { pos: ship.pos.toArray().map(v => Math.round(v * 100) / 100), fwd: f.toArray().map(v => Math.round(v * 1000) / 1000), speed: Math.round(ship.speed * 100) / 100, roll: ship.roll, boost: ship.boost, thrustT: ship.thrustT };
+  },
+  angSize,
+  planets() { return planets.map(p => ({ key: p.cfg.key, name: p.cfg.name, radius: p.cfg.radius, pos: p.pos.toArray().map(v => Math.round(v)), dist: Math.round(ship.pos.distanceTo(p.pos)) })); },
+  approach(key, dist, phase) {
+    const p = planets.find(x => x.cfg.key === key);
+    if (!p) return null;
+    const ph = phase === undefined ? 0.95 : phase;
+    const sunward = new T.Vector3().copy(p.pos).normalize().negate();
+    // 해 쪽에서 phase 만큼 Y축 회전 → gibbous(볼록) 조명
+    const dir = sunward.applyAxisAngle(Y_AXIS, ph).normalize();
+    ship.pos.copy(p.pos).addScaledVector(dir, dist);
+    ship.pos.y += dist * 0.07;
+    lookQuat(ship.pos, p.pos, ship.quat);
+    ship.speed = 0; ship.roll = 0; ship.rollTarget = 0; ship.thrustT = 0; ship.boost = 0;
+    camSnap = true;
+    return this.pose();
+  },
+  setThrust(b) { api.thrustOverride = !!b; },
+  setSteer(x, y) { api.steerOverride = (x === null) ? null : { x: x, y: y }; },
+  setShipTo(x, y, z, lx, ly, lz) {
+    ship.pos.set(x, y, z); lookQuat(ship.pos, tmpV.set(lx, ly, lz), ship.quat);
+    ship.speed = 0; camSnap = true;
+  },
+  sunDirFromShip() { return new T.Vector3().copy(ship.pos).normalize().toArray().map(v => Math.round(v * 1000) / 1000); }
+};
+
+/* =====================================================================
+   시작
+   ===================================================================== */
+let sky;
+function init() {
+  resize();
+  sky = buildSky();
+  buildStars();
+  buildSun();
+  buildPlanets();
+  buildAsteroids();
+  buildShip();
+  buildDust();
+  buildLights();
+  applyQuality(quality);
+  $('qtag').textContent = 'Q' + quality;
+  updatePlanets(0);
+  initShipPose();
+  camSnap = true;
+  // 첫 프레임 전에 셰이더 프로그램을 모두 미리 컴파일 (첫 사용 시 멈춤 방지)
+  updateLights(); updateShip(0.0001, 0);
+  try { renderer.compile(scene, camera); } catch (e) { }
+  // 첫 프레임을 즉시 렌더
+  requestAnimationFrame(frame);
+}
+try { init(); } catch (err) { window.__err = String(err && err.stack || err); $('load').textContent = '오류: ' + err; console.error(err); }
+window.addEventListener('error', (e) => { window.__err = (window.__err ? window.__err + ' | ' : '') + e.message; });
+})();
+</script>
+</body>
+</html>

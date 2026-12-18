@@ -1,0 +1,157 @@
+{
+ "note": "headless Chromium SwiftShader (software rasterizer on server CPU) — not phone GPU",
+ "locked": {
+  "360x780 dsf2 Q3": {
+   "fpsAvg": 31,
+   "fpsMin": 10,
+   "fpsMax": 60.2,
+   "dpr": 2,
+   "buffer": [
+    720,
+    1560
+   ],
+   "drawCalls": 26,
+   "triangles": 81750,
+   "loadMs": 385,
+   "nav": {
+    "dclMs": 444,
+    "loadMs": 444,
+    "fcpMs": 84
+   },
+   "errors": []
+  },
+  "360x780 dsf1.5 Q2": {
+   "fpsAvg": 34.7,
+   "fpsMin": 10,
+   "fpsMax": 60.2,
+   "dpr": 1.5,
+   "buffer": [
+    540,
+    1170
+   ],
+   "drawCalls": 26,
+   "triangles": 63510,
+   "loadMs": 361,
+   "nav": {
+    "dclMs": 411,
+    "loadMs": 411,
+    "fcpMs": 28
+   },
+   "errors": []
+  },
+  "360x780 dsf1 Q1": {
+   "fpsAvg": 39.2,
+   "fpsMin": 10,
+   "fpsMax": 60.6,
+   "dpr": 1,
+   "buffer": [
+    360,
+    780
+   ],
+   "drawCalls": 26,
+   "triangles": 48870,
+   "loadMs": 349,
+   "nav": {
+    "dclMs": 388,
+    "loadMs": 388,
+    "fcpMs": 20
+   },
+   "errors": []
+  },
+  "360x780 dsf2 Q0": {
+   "fpsAvg": 55,
+   "fpsMin": 10,
+   "fpsMax": 60.2,
+   "dpr": 0.7,
+   "buffer": [
+    251,
+    546
+   ],
+   "drawCalls": 25,
+   "triangles": 30710,
+   "loadMs": 361,
+   "nav": {
+    "dclMs": 405,
+    "loadMs": 406,
+    "fcpMs": 20
+   },
+   "errors": []
+  },
+  "390x844 dsf3 Q3 (dpr cap 2)": {
+   "fpsAvg": 30.9,
+   "fpsMin": 10,
+   "fpsMax": 60.6,
+   "dpr": 2,
+   "buffer": [
+    780,
+    1688
+   ],
+   "drawCalls": 26,
+   "triangles": 81750,
+   "loadMs": 363,
+   "nav": {
+    "dclMs": 405,
+    "loadMs": 405,
+    "fcpMs": 28
+   },
+   "errors": []
+  },
+  "1280x800 dsf1 Q3": {
+   "fpsAvg": 31.2,
+   "fpsMin": 10,
+   "fpsMax": 60.2,
+   "dpr": 1,
+   "buffer": [
+    1280,
+    800
+   ],
+   "drawCalls": 28,
+   "triangles": 94902,
+   "loadMs": 349,
+   "nav": {
+    "dclMs": 392,
+    "loadMs": 392,
+    "fcpMs": 24
+   },
+   "errors": []
+  }
+ },
+ "auto": {
+  "finalQuality": 0,
+  "dpr": 0.7,
+  "fpsAvg": 44.7,
+  "fpsMin": 10,
+  "qlog": [
+   {
+    "t": 5.8,
+    "fps": 25.2,
+    "q": 3
+   },
+   {
+    "t": 7.9,
+    "fps": 9.1,
+    "q": 2
+   },
+   {
+    "t": 10,
+    "fps": 20.4,
+    "q": 1
+   },
+   {
+    "t": 12.2,
+    "fps": 30.3,
+    "q": 0
+   },
+   {
+    "t": 13.8,
+    "fps": 42.1,
+    "q": 0
+   },
+   {
+    "t": 15.4,
+    "fps": 45.8,
+    "q": 0
+   }
+  ]
+ }
+}
