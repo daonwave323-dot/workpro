@@ -33,7 +33,12 @@
 - `js/render.js` — 캔버스 렌더러
 - `js/app.js` — 화면·입력·저장(localStorage `bounty_route_save_v1`)·소리(WebAudio 오실레이터)
 - `test/selftest.py`(자체 시험 72항목) · `test/sim.py`+`test/bot.js`(밸런스 시뮬) · `test/autoplay.py`(진짜 탭으로 완주, 벽시계 실측) · `test/shots2.py`(적선별 스크린숏) · `test/autoplay_report.json`
-- `screens/` — 360×740dp 스크린숏 35장 (s01~s15 자체 시험 경로, x01~x11 적선별/도움말, auto-* 자동 플레이)
+- `screens/` — 360×740dp 스크린숏 (s01~s15 자체 시험 경로, x01~x11 적선별/도움말, auto-* 자동 플레이, live-* 올려 둔 주소에서 캡처)
+
+## 배포 확인 (2026-12-19)
+
+- `workpro` 저장소 `main`에 커밋 `490817a`로 푸시. https://daonwave323-dot.github.io/workpro/bounty-route/ 직접 열어 HTTP 200 확인.
+- 올라간 주소에서 요청 6건(index.html·style.css·js 4개) 모두 200, 콘솔·페이지 오류 0. 표지 → 지도 → 교전(초계정) 재생까지 실제로 돌렸고 `screens/live-*.png` 4장 캡처.
 
 ## 자체 시험 결과 (수치)
 
