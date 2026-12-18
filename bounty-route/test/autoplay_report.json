@@ -1,0 +1,200 @@
+{
+ "runs": [
+  {
+   "no": 1,
+   "t0": 1797619464.3603756,
+   "outcome": "clear",
+   "legs": [
+    {
+     "run": 1,
+     "enemy": "cutter",
+     "title": "격파 — 초계정",
+     "sim_t": 8.8,
+     "wall_s": 9.8,
+     "decisions": 12,
+     "hull": 100,
+     "phase": 1
+    },
+    {
+     "run": 1,
+     "enemy": "frigate",
+     "title": "격파 — 호위함",
+     "sim_t": 19.7,
+     "wall_s": 22.2,
+     "decisions": 28,
+     "hull": 114,
+     "phase": 1
+    },
+    {
+     "run": 1,
+     "enemy": "flagship",
+     "title": "격파 — 해적 기함",
+     "sim_t": 30.2,
+     "wall_s": 33.5,
+     "decisions": 42,
+     "hull": 128,
+     "phase": 1
+    },
+    {
+     "run": 1,
+     "enemy": "boss",
+     "title": "격파 — 보스 순양함 · 항로 완료",
+     "sim_t": 60.9,
+     "wall_s": 69.8,
+     "decisions": 86,
+     "hull": 142,
+     "phase": 1
+    }
+   ],
+   "bought": [
+    "hull",
+    "hull",
+    "hull",
+    "shield",
+    "shield",
+    "auto",
+    "missile"
+   ],
+   "wall": 141.2
+  },
+  {
+   "no": 2,
+   "t0": 1797619605.5836618,
+   "outcome": "clear",
+   "legs": [
+    {
+     "run": 2,
+     "enemy": "cutter",
+     "title": "격파 — 초계정",
+     "sim_t": 6.9,
+     "wall_s": 7.8,
+     "decisions": 10,
+     "hull": 142,
+     "phase": 1
+    },
+    {
+     "run": 2,
+     "enemy": "frigate",
+     "title": "격파 — 호위함",
+     "sim_t": 17.9,
+     "wall_s": 19.5,
+     "decisions": 25,
+     "hull": 142,
+     "phase": 1
+    },
+    {
+     "run": 2,
+     "enemy": "flagship",
+     "title": "격파 — 해적 기함",
+     "sim_t": 25.6,
+     "wall_s": 28.5,
+     "decisions": 36,
+     "hull": 142,
+     "phase": 1
+    },
+    {
+     "run": 2,
+     "enemy": "boss",
+     "title": "격파 — 보스 순양함 · 항로 완료",
+     "sim_t": 49.3,
+     "wall_s": 55.6,
+     "decisions": 70,
+     "hull": 142,
+     "phase": 1
+    }
+   ],
+   "bought": [
+    "fuel",
+    "auto",
+    "shield",
+    "auto",
+    "missile"
+   ],
+   "wall": 117.5
+  }
+ ],
+ "battles": [
+  {
+   "run": 1,
+   "enemy": "cutter",
+   "title": "격파 — 초계정",
+   "sim_t": 8.8,
+   "wall_s": 9.8,
+   "decisions": 12,
+   "hull": 100,
+   "phase": 1
+  },
+  {
+   "run": 1,
+   "enemy": "frigate",
+   "title": "격파 — 호위함",
+   "sim_t": 19.7,
+   "wall_s": 22.2,
+   "decisions": 28,
+   "hull": 114,
+   "phase": 1
+  },
+  {
+   "run": 1,
+   "enemy": "flagship",
+   "title": "격파 — 해적 기함",
+   "sim_t": 30.2,
+   "wall_s": 33.5,
+   "decisions": 42,
+   "hull": 128,
+   "phase": 1
+  },
+  {
+   "run": 1,
+   "enemy": "boss",
+   "title": "격파 — 보스 순양함 · 항로 완료",
+   "sim_t": 60.9,
+   "wall_s": 69.8,
+   "decisions": 86,
+   "hull": 142,
+   "phase": 1
+  },
+  {
+   "run": 2,
+   "enemy": "cutter",
+   "title": "격파 — 초계정",
+   "sim_t": 6.9,
+   "wall_s": 7.8,
+   "decisions": 10,
+   "hull": 142,
+   "phase": 1
+  },
+  {
+   "run": 2,
+   "enemy": "frigate",
+   "title": "격파 — 호위함",
+   "sim_t": 17.9,
+   "wall_s": 19.5,
+   "decisions": 25,
+   "hull": 142,
+   "phase": 1
+  },
+  {
+   "run": 2,
+   "enemy": "flagship",
+   "title": "격파 — 해적 기함",
+   "sim_t": 25.6,
+   "wall_s": 28.5,
+   "decisions": 36,
+   "hull": 142,
+   "phase": 1
+  },
+  {
+   "run": 2,
+   "enemy": "boss",
+   "title": "격파 — 보스 순양함 · 항로 완료",
+   "sim_t": 49.3,
+   "wall_s": 55.6,
+   "decisions": 70,
+   "hull": 142,
+   "phase": 1
+  }
+ ],
+ "total_wall": 259.1,
+ "errors": []
+}

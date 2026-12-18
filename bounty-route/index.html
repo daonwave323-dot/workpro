@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>현상금 항로</title>
+<meta name="theme-color" content="#070d1a">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 1. 표지 -->
+  <section id="scr-title" class="screen active">
+    <div class="title-wrap">
+      <div class="kicker">작업명 · 오리지널 · 한 손 세로</div>
+      <h1 class="logo">현상금<br>항로</h1>
+      <div class="logo-sub">항로 하나를 뚫고, 보스 순양함을 꺾는다</div>
+      <div class="quote" id="title-motto"></div>
+      <div class="howto">
+        <div><b>1</b> 탭해서 시간을 멈춘다</div>
+        <div><b>2</b> 크루를 부위로 옮기고, 무기를 골라 적 부위를 찍는다</div>
+        <div><b>3</b> 다시 탭해 재생 — 적 부위를 부수면 기능이 죽는다</div>
+      </div>
+      <div class="title-save" id="title-save"></div>
+      <button class="btn btn-primary btn-xl" id="btn-launch">출항</button>
+      <div class="title-row">
+        <button class="btn btn-ghost" id="btn-title-refit">정비·개조</button>
+        <button class="btn btn-ghost" id="btn-title-help">규칙 보기</button>
+        <button class="btn btn-ghost" id="btn-title-sound">♪ 소리</button>
+      </div>
+      <div class="title-foot">원작 고유명사·외형·대사·음악 없음 · 제목은 작업명(원강 님이 정한다)</div>
+    </div>
+  </section>
+
+  <!-- 2. 항로 지도 -->
+  <section id="scr-map" class="screen">
+    <div class="map-head">
+      <div class="map-title" id="map-title"></div>
+      <div class="map-head-right">
+        <span class="scrap-chip" id="map-scrap">부품 0</span>
+        <button class="hud-btn" id="map-sound">♪</button>
+      </div>
+    </div>
+    <div class="route-strip" id="map-route"></div>
+    <div class="map-status" id="map-status"></div>
+    <div class="map-body" id="map-body"></div>
+  </section>
+
+  <!-- 3. 교전 -->
+  <section id="scr-battle" class="screen">
+    <div class="hud" id="hud">
+      <div class="hud-cell w-hull"><span class="lbl">선체</span><span class="bar"><i id="h-hull"></i></span><b id="h-hull-n">100</b></div>
+      <div class="hud-cell w-shield"><span class="lbl">방어막</span><span class="bar bar-sh"><i id="h-shield"></i></span><b id="h-shield-n">20</b></div>
+      <div class="hud-cell w-fuel"><span class="lbl">연료</span><span id="h-fuel" class="fuel-dots"></span></div>
+      <div class="hud-cell w-bounty">₡<b id="h-bounty">0</b></div>
+      <div class="hud-cell w-node">노드<b id="h-node">1/4</b></div>
+    </div>
+
+    <div class="enemy-head">
+      <span class="e-name" id="e-name">호위함</span>
+      <span class="hud-cell w-ehull"><span class="lbl">선체</span><span class="bar bar-e"><i id="e-hull"></i></span></span>
+      <span class="hud-cell w-eshield"><span class="lbl">방어막</span><span class="bar bar-e"><i id="e-shield"></i></span></span>
+      <span class="e-phase" id="e-phase"></span>
+      <span class="e-flee hidden" id="e-flee">도주<i></i></span>
+    </div>
+    <div class="enemy-parts" id="e-parts"></div>
+
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div class="stage-badge" id="stage-badge">정지 중 — 명령을 넣어라</div>
+      <button class="stage-help" id="btn-help" aria-label="규칙 보기">?</button>
+      <div class="stage-ticker" id="ticker"></div>
+    </div>
+
+    <div class="own-head">
+      <span>내 배 「<span id="own-ship">흑연</span>」 · 지휘관 <span id="own-cmd">한수</span></span>
+      <span class="own-mode" id="own-mode"></span>
+    </div>
+    <div class="own-parts" id="p-parts"></div>
+    <div class="crew-row" id="p-crew"></div>
+    <div class="ctl-row" id="p-ctl">
+      <button class="ctl" id="btn-focus">방어막 집중<b>OFF</b></button>
+      <button class="ctl" id="btn-dodge">회피 기동<b>–</b></button>
+      <button class="ctl" id="btn-retreat">도주<b>–</b></button>
+      <button class="ctl" id="btn-charge">돌격<b>잠김</b></button>
+    </div>
+    <div class="weapon-row" id="p-weapons"></div>
+    <button class="btn btn-pause" id="btn-pause">▶ 재생</button>
+  </section>
+
+  <div id="modal" class="modal hidden" role="dialog"><div class="modal-card" id="modal-card"></div></div>
+  <div id="toast" class="toast hidden"></div>
+</div>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
