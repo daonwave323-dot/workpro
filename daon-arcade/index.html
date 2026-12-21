@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>다온 아케이드 — AI와 함께 만든 브라우저 게임</title>
+<meta name="description" content="원강 님이 AI 도우미 Pickle과 함께 만든 브라우저 게임을 한곳에. 설치 없이 바로 플레이.">
+<meta name="theme-color" content="#0d0d0d">
+<meta property="og:title" content="다온 아케이드">
+<meta property="og:description" content="AI와 함께 만든 브라우저 게임을 한곳에서. 설치 없이 바로 플레이.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff5a1f'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='sans-serif' font-size='36' font-weight='800' fill='%23140a04'%3E%EB%8B%A4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip-link" href="#games">게임 목록으로 건너뛰기</a>
+
+<header class="site-header" id="top">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="다온 아케이드 홈">
+      <span class="logo" aria-hidden="true">다</span>
+      <span class="brand-name">다온 아케이드</span>
+    </a>
+    <nav class="nav" aria-label="주요 메뉴">
+      <button type="button" class="nav-btn" data-nav="mine">내 게임</button>
+      <a class="nav-btn" href="#about">소개</a>
+      <a class="nav-btn" href="#new">신작 게임</a>
+      <button type="button" class="nav-btn" data-nav="submit">게임 제출</button>
+    </nav>
+    <div class="header-right">
+      <div class="search" role="search">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="게임 찾아보세요!" aria-label="게임 검색" autocomplete="off" enterkeyhint="search">
+        <button id="searchClear" class="search-clear" type="button" aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+      <select id="langSelect" class="sel" aria-label="언어">
+        <option value="ko" selected>한국어</option>
+        <option value="en" disabled>English · 준비 중</option>
+        <option value="ja" disabled>日本語 · 준비 중</option>
+        <option value="zh-Hans" disabled>中文(简体) · 준비 중</option>
+        <option value="zh-Hant" disabled>中文(繁體) · 준비 중</option>
+        <option value="es" disabled>Español · 준비 중</option>
+        <option value="fr" disabled>Français · 준비 중</option>
+        <option value="de" disabled>Deutsch · 준비 중</option>
+        <option value="pt" disabled>Português · 준비 중</option>
+        <option value="ru" disabled>Русский · 준비 중</option>
+        <option value="it" disabled>Italiano · 준비 중</option>
+        <option value="id" disabled>Bahasa Indonesia · 준비 중</option>
+        <option value="vi" disabled>Tiếng Việt · 준비 중</option>
+        <option value="th" disabled>ไทย · 준비 중</option>
+      </select>
+      <select id="contentLevel" class="sel sel-content" aria-label="콘텐츠 표시 수준" title="콘텐츠 표시 수준">
+        <option value="all" selected>콘텐츠: 전체 표시</option>
+        <option value="hide" disabled>민감한 콘텐츠 숨기기 · 준비 중</option>
+      </select>
+      <button id="loginBtn" class="btn-login" type="button">로그인</button>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ 대문 (게임 목록) ═══ -->
+<main id="view-home">
+  <section class="hero container">
+    <h1>AI와 함께 만든 브라우저 게임</h1>
+    <p class="hero-sub">원강 님이 AI 도우미 Pickle과 함께 만든 게임을 한곳에 모았습니다. 설치 없이 브라우저에서 바로 플레이하세요.</p>
+    <div class="hero-pills">
+      <a class="hero-pill" href="#games">지금 플레이 가능한 게임 <b id="heroPlayable">0</b>개 <span aria-hidden="true">→</span></a>
+      <span class="hero-pill is-static">첫 판 · <span id="heroUpdated">2026-12-22</span></span>
+    </div>
+  </section>
+
+  <section class="container filter-bar" aria-label="게임 거르기">
+    <div class="filter-row">
+      <span class="filter-label">장르</span>
+      <div class="filter-chips" id="genreChips" role="group" aria-label="장르"></div>
+      <button type="button" class="link-btn" id="moreGenres" aria-expanded="false">모두 보기 ⌄</button>
+    </div>
+    <div class="filter-row">
+      <span class="filter-label">제작 도구</span>
+      <div class="filter-chips" id="toolChips" role="group" aria-label="제작 도구"></div>
+      <button type="button" class="link-btn" id="moreTools">다른 모델과 도구 ⌄</button>
+    </div>
+    <div class="filter-row filter-links">
+      <a class="link-chip" href="https://kenney.nl/assets" target="_blank" rel="noopener">무료 3D 에셋 ↗</a>
+      <a class="link-chip" href="https://github.com/daonwave323-dot" target="_blank" rel="noopener">GitHub 목록 ↗</a>
+    </div>
+  </section>
+
+  <section class="container browse" id="games" aria-labelledby="gamesTitle">
+    <div class="browse-head">
+      <h2 id="gamesTitle">게임 둘러보기</h2>
+      <span class="count" id="resultCount"></span>
+    </div>
+    <div class="grid" id="gameGrid" aria-live="polite"></div>
+    <p class="grid-note">회색 카드는 아직 게임이 들어오지 않은 빈 자리입니다. 게임이 나오면 이 자리부터 차례로 채워집니다.</p>
+  </section>
+
+  <section class="container chart-section" id="chart" aria-labelledby="chartTitle">
+    <div class="chart-band">
+      <div class="chart-head">
+        <div class="chart-title-row">
+          <h2 id="chartTitle">실시간 플레이 차트</h2>
+          <span class="pill-muted">집계 준비 중</span>
+        </div>
+        <p>접속 중인 플레이어 수 집계는 아직 연결되지 않았어요. 지금은 플레이 가능한 게임만 고정으로 보여 줍니다.</p>
+      </div>
+      <ol class="chart-list" id="chartList"></ol>
+    </div>
+  </section>
+
+  <section class="container about" id="about">
+    <!-- TODO(소개): 원강 님이 정한 소개 문구가 나오면 이 문단을 바꿔 넣는다. -->
+    <h2>소개</h2>
+    <p>다온 아케이드는 원강 님(@wongang3)이 AI 도우미 Pickle과 함께 만든 브라우저 게임을 모아 두는 곳입니다. 게임은 이 사이트가 아니라 각 게임의 원본 주소에서 돌아가고, “게임 시작”을 누르면 그쪽으로 넘어갑니다.</p>
+    <p>첫 판이라 지금은 플레이할 수 있는 게임이 세 개뿐입니다. 나머지 카드는 게임이 들어올 빈 자리이고, 안드로이드 앱으로 먼저 나온 게임 두 개는 브라우저 판을 준비 중입니다.</p>
+    <!-- TODO(문의): 문의 창구(이메일·오픈카톡 등)가 정해지면 여기에 넣는다. 아직 비워 둠. -->
+    <!-- TODO(제보): 게임 제보·제출 폼 자리. 아직 없음. -->
+  </section>
+</main>
+
+<!-- ═══ 게임 상세 (한 페이지 안에서 전환) ═══ -->
+<main id="view-detail" hidden>
+  <div class="container detail" id="detailRoot"></div>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-inner">
+      <div class="f-brand"><span class="logo small" aria-hidden="true">다</span><span>다온 아케이드</span></div>
+      <nav class="f-nav" aria-label="바닥 메뉴">
+        <a href="#games">게임 둘러보기</a>
+        <a href="#chart">실시간 차트</a>
+        <a href="#about">소개</a>
+      </nav>
+      <nav class="f-nav" aria-label="약관과 문의">
+        <button type="button" class="f-link" data-footer="privacy">개인정보 처리방침</button>
+        <button type="button" class="f-link" data-footer="terms">이용약관</button>
+        <button type="button" class="f-link" data-footer="contact">문의하기</button>
+      </nav>
+      <p class="f-copy">© 2026 다온 아케이드 · 원강 님</p>
+    </div>
+    <!-- TODO(사업자): 사업자등록번호·통신판매업 신고·주소가 정해지면 아래 문장을 실제 정보로 바꾼다. -->
+    <p class="f-biz">사업자 정보: 아직 등록 전 (개인 운영) — 사업자등록번호·통신판매업 신고가 정해지면 여기에 표시합니다.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
