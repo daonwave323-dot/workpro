@@ -1,18 +1,44 @@
 {
   "site": {
-    "name": "다온 아케이드",
-    "tagline": "AI와 함께 만든 브라우저 게임을 한곳에서.",
-    "updated": "2026-12-22"
+    "name": "다온 놀이터",
+    "tagline": "원강 님과 Pickle AI가 만든 브라우저 게임 놀이터.",
+    "updated": "2026-12-29"
   },
-  "tags": ["전체", "전략", "아케이드", "퍼즐", "3D", "실험작", "준비 중"],
-  "moreGenres": ["시뮬레이션", "액션", "힐링", "레이싱", "슈팅", "어드벤처", "RPG", "샌드박스", "스포츠", "리듬", "공포", "교육"],
+  "tags": [
+    "전체",
+    "전략",
+    "아케이드",
+    "퍼즐",
+    "3D",
+    "실험작",
+    "준비 중"
+  ],
+  "moreGenres": [
+    "시뮬레이션",
+    "액션",
+    "힐링",
+    "레이싱",
+    "슈팅",
+    "어드벤처",
+    "RPG",
+    "샌드박스",
+    "스포츠",
+    "리듬",
+    "공포",
+    "교육"
+  ],
   "placeholderCount": 19,
   "games": [
     {
       "id": "bounty-route",
       "title": "현상금 항로",
       "desc": "실시간 정지로 명령을 넣고 함선끼리 맞붙는 로그라이트 항로. 한 판 3~4분, 4단계 항로.",
-      "tags": ["전략", "아케이드"],
+      "tags": [
+        "전략",
+        "아케이드"
+      ],
+      "format": "2D",
+      "platform": "웹 브라우저",
       "creator": "원강 님",
       "creatorHandle": "@wongang3",
       "tool": "Pickle AI",
@@ -43,7 +69,12 @@
       "id": "market-walk",
       "title": "장터 마을 걷기",
       "desc": "좌판이 늘어선 3D 광장을 3인칭 캐릭터로 걸어 다니는 마을 데모. WASD·드래그로 이동.",
-      "tags": ["3D", "실험작"],
+      "tags": [
+        "3D",
+        "실험작"
+      ],
+      "format": "3D",
+      "platform": "웹 브라우저",
       "creator": "원강 님",
       "creatorHandle": "@wongang3",
       "tool": "Pickle AI",
@@ -72,7 +103,12 @@
       "id": "space-test",
       "title": "우주 비행 시험",
       "desc": "행성 3개와 소행성 띠 사이를 날아다니는 3D 우주 비행 기술 시험. 드래그·추진 버튼으로 조종.",
-      "tags": ["3D", "실험작"],
+      "tags": [
+        "3D",
+        "실험작"
+      ],
+      "format": "3D",
+      "platform": "웹 브라우저",
       "creator": "원강 님",
       "creatorHandle": "@wongang3",
       "tool": "Pickle AI",
@@ -101,7 +137,13 @@
       "id": "yangcatch",
       "title": "냥이 잡기",
       "desc": "AI 컨닝 밈을 풍자한 시험장 감독관 판정 게임. 안드로이드 앱 v1.0으로 완성 — 브라우저 판은 준비 중.",
-      "tags": ["아케이드", "퍼즐", "준비 중"],
+      "tags": [
+        "아케이드",
+        "퍼즐",
+        "준비 중"
+      ],
+      "format": "2D",
+      "platform": "안드로이드 앱",
       "creator": "원강 님",
       "creatorHandle": "@wongang3",
       "tool": "Pickle AI",
@@ -131,7 +173,13 @@
       "id": "samgukslot",
       "title": "삼국 슬롯",
       "desc": "3x3 슬롯으로 장수를 소환하고 합쳐 진화시켜 웨이브를 막는 삼국지 오토배틀. 안드로이드 앱 v0.1 — 브라우저 판은 준비 중.",
-      "tags": ["전략", "아케이드", "준비 중"],
+      "tags": [
+        "전략",
+        "아케이드",
+        "준비 중"
+      ],
+      "format": "2D",
+      "platform": "안드로이드 앱",
       "creator": "원강 님",
       "creatorHandle": "@wongang3",
       "tool": "Pickle AI",
